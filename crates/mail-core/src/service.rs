@@ -737,7 +737,7 @@ impl MailService {
             } else {
                 m.reply_to.clone()
             };
-            let mut add = |list: &mut Vec<Address>, taken: &[Address], a: &Address| {
+            let add = |list: &mut Vec<Address>, taken: &[Address], a: &Address| {
                 if !is_me(a) && !taken.iter().chain(list.iter()).any(|t| t.email.eq_ignore_ascii_case(&a.email)) {
                     list.push(a.clone());
                 }
