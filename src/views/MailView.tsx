@@ -110,6 +110,8 @@ export function MailView() {
   const runSearchNow = useRef<(() => void) | null>(null);
   // The query whose results came from the server; a sync shouldn't replace them with local ones.
   const serverResultFor = useRef<SearchState | null>(null);
+  // The query whose results are on screen; a sync re-runs it quietly instead of flashing "Searching…".
+  const resultFor = useRef<SearchState | null>(null);
   const toast = useToast();
   const searchInput = useRef<HTMLInputElement>(null);
 
@@ -180,12 +182,15 @@ export function MailView() {
       setSearchPending(false);
       setSearchError(null);
       runSearchNow.current = null;
+      resultFor.current = null;
       return;
     }
     if (serverResultFor.current === search) return;
+    // Same query, new mail (a draft saving, a sync): refresh in place.
+    const refresh = resultFor.current === search;
     let cancelled = false;
     let started = false;
-    setSearchPending(true);
+    if (!refresh) setSearchPending(true);
     const run = () => {
       if (started) return;
       started = true;
@@ -195,11 +200,13 @@ export function MailView() {
         .then(
           (r) => {
             if (cancelled) return;
+            resultFor.current = search;
             setResult(r);
             setSearchError(null);
           },
           (e) => {
-            if (cancelled) return;
+            if (cancelled || refresh) return;
+            resultFor.current = null;
             setResult(null);
             setSearchError(errorText(e));
           },
@@ -208,7 +215,7 @@ export function MailView() {
           if (!cancelled) setSearchPending(false);
         });
     };
-    const t = setTimeout(run, 120);
+    const t = setTimeout(run, refresh ? 0 : 120);
     runSearchNow.current = run;
     return () => {
       cancelled = true;
@@ -288,6 +295,7 @@ export function MailView() {
     try {
       const r = await api.searchServer({ ...forQuery.query, scope });
       serverResultFor.current = forQuery;
+      resultFor.current = forQuery;
       setResult(r);
       setSearchError(null);
     } catch (e) {

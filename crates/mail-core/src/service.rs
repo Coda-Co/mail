@@ -697,18 +697,26 @@ impl MailService {
             let m = &s.message;
             subject = html::reply_subject(req.mode, &m.summary.subject);
             conversation_id = Some(m.summary.conversation_id.clone());
-            let me = account.email.to_lowercase();
-            let sender = if m.reply_to.is_empty() { vec![m.summary.from.clone()] } else { m.reply_to.clone() };
+            let is_me = |a: &Address| a.email.eq_ignore_ascii_case(&account.email);
+            // Replying to a message I sent goes back to the people I sent it to.
+            let from_me = is_me(&m.summary.from);
+            let sender = if from_me {
+                m.summary.to.clone()
+            } else if m.reply_to.is_empty() {
+                vec![m.summary.from.clone()]
+            } else {
+                m.reply_to.clone()
+            };
+            let mut add = |list: &mut Vec<Address>, taken: &[Address], a: &Address| {
+                if !is_me(a) && !taken.iter().chain(list.iter()).any(|t| t.email.eq_ignore_ascii_case(&a.email)) {
+                    list.push(a.clone());
+                }
+            };
             match req.mode {
-                DraftMode::Reply => to = sender,
+                DraftMode::Reply => sender.iter().for_each(|a| add(&mut to, &[], a)),
                 DraftMode::ReplyAll => {
-                    to = sender;
-                    for a in m.summary.to.iter() {
-                        if !a.email.eq_ignore_ascii_case(&me) && !to.iter().any(|t: &Address| t.email.eq_ignore_ascii_case(&a.email)) {
-                            to.push(a.clone());
-                        }
-                    }
-                    cc = m.cc.iter().filter(|a| !a.email.eq_ignore_ascii_case(&me) && !to.iter().any(|t| t.email.eq_ignore_ascii_case(&a.email))).cloned().collect();
+                    sender.iter().chain(m.summary.to.iter()).for_each(|a| add(&mut to, &[], a));
+                    m.cc.iter().for_each(|a| add(&mut cc, &to, a));
                 }
                 _ => {}
             }
