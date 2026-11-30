@@ -61,7 +61,7 @@ function useCopyHoveredAddress() {
   return setActive;
 }
 
-/** To, then cc and bcc; long To lists fold to two names and "N more" until clicked. */
+/** To, cc and bcc each on their own row; long To lists fold to two names and "N more" until clicked. */
 function RecipientLine({ message, onActive }: { message: Message; onActive: (a: Address | null) => void }) {
   const { me, accounts } = useApp();
   const myEmails = accounts.map((a) => a.email.toLowerCase());
@@ -76,19 +76,21 @@ function RecipientLine({ message, onActive }: { message: Message; onActive: (a: 
     ));
   const folded = !all && message.to.length > 2;
   return (
-    <span className={all ? 'meta all' : 'meta'}>
-      To {list(folded ? message.to.slice(0, 2) : message.to)}
-      {folded && (
-        <>
-          {' and '}
-          <button type="button" className="link-button more-recipients" onClick={() => setAll(true)}>
-            {message.to.length - 2} more
-          </button>
-        </>
-      )}
-      {message.cc.length > 0 && <>, cc {list(message.cc)}</>}
-      {message.bcc.length > 0 && <>, bcc {list(message.bcc)}</>}
-    </span>
+    <>
+      <span className={all ? 'meta all' : 'meta'}>
+        To {list(folded ? message.to.slice(0, 2) : message.to)}
+        {folded && (
+          <>
+            {' and '}
+            <button type="button" className="link-button more-recipients" onClick={() => setAll(true)}>
+              {message.to.length - 2} more
+            </button>
+          </>
+        )}
+      </span>
+      {message.cc.length > 0 && <span className="meta all">cc {list(message.cc)}</span>}
+      {message.bcc.length > 0 && <span className="meta all">bcc {list(message.bcc)}</span>}
+    </>
   );
 }
 
