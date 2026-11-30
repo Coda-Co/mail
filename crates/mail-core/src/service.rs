@@ -1029,6 +1029,40 @@ impl MailService {
         Ok(())
     }
 
+    /// A reply or forward opened and left without a change: nothing worth keeping.
+    /// One popped out to its own window is left to that window.
+    fn untouched_reply(d: &Draft) -> bool {
+        d.mode != DraftMode::New && !d.edited && d.status == DraftStatus::Editing && !d.popped_out
+    }
+
+    /// Discard a reply or forward if nobody changed it (the user moved on without typing).
+    /// True if it went; a draft with any change is kept.
+    pub fn discard_if_untouched(&self, id: &str) -> Result<bool> {
+        let d = match self.get_draft(id) {
+            Ok(d) => d,
+            Err(Error::NotFound(_)) => return Ok(false),
+            Err(e) => return Err(e),
+        };
+        if !Self::untouched_reply(&d) {
+            return Ok(false);
+        }
+        self.discard_draft(id)?;
+        Ok(true)
+    }
+
+    /// At startup: untouched replies left behind when the app last closed. None is open yet.
+    pub fn discard_untouched_drafts(&self) -> Result<usize> {
+        let mut n = 0;
+        for acc in self.graph_accounts()? {
+            let drafts = self.with_account(&acc.id, |db| db.list_drafts())?;
+            for d in drafts.iter().filter(|d| Self::untouched_reply(d)) {
+                self.discard_draft(&d.id)?;
+                n += 1;
+            }
+        }
+        Ok(n)
+    }
+
     /// Take a message in the Outbox back to Drafts to edit: it won't be sent. Not once it's
     /// actually going out. A held send (we couldn't confirm it went) can be taken back too.
     pub fn cancel_send(&self, id: &str) -> Result<Draft> {

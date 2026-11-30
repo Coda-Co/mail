@@ -343,6 +343,11 @@ pub async fn remove_attachment(s: State<'_, AppState>, draft_id: String, attachm
 }
 
 #[tauri::command]
+pub async fn discard_if_untouched(s: State<'_, AppState>, draft_id: String) -> R<bool> {
+    s.svc.discard_if_untouched(&draft_id)
+}
+
+#[tauri::command]
 pub async fn discard_draft(app: AppHandle, s: State<'_, AppState>, draft_id: String) -> R<()> {
     s.svc.discard_draft(&draft_id)?;
     close_popout(&app, &draft_id);

@@ -687,3 +687,37 @@ fn replying_to_my_own_message_goes_to_its_recipients() {
         svc.discard_draft(&d.id).unwrap();
     }
 }
+
+#[test]
+fn untouched_replies_are_discarded_changed_ones_kept() {
+    let (svc, ids) = setup();
+    let src = format!("{}:m-agenda", ids.harbour);
+    let req = |mode| CreateDraftRequest { mode, source_message_id: Some(src.clone()), account_id: None, opening: None };
+    // Opened and left without a change: it goes.
+    let d = svc.create_draft(&req(DraftMode::Reply)).unwrap();
+    assert!(svc.discard_if_untouched(&d.id).unwrap());
+    assert!(svc.get_draft(&d.id).is_err());
+    assert!(!svc.discard_if_untouched(&d.id).unwrap(), "already gone is fine");
+    // Typed in: kept.
+    let d = svc.create_draft(&req(DraftMode::ReplyAll)).unwrap();
+    svc.update_draft(&Draft { body_html: "<p>Thanks</p>".into(), ..d.clone() }).unwrap();
+    assert!(!svc.discard_if_untouched(&d.id).unwrap());
+    svc.discard_draft(&d.id).unwrap();
+    // Popped out: its window decides.
+    let d = svc.create_draft(&req(DraftMode::Forward)).unwrap();
+    svc.set_popped_out(&d.id, true).unwrap();
+    assert!(!svc.discard_if_untouched(&d.id).unwrap());
+    svc.discard_draft(&d.id).unwrap();
+    // A new message is never auto-discarded here.
+    let n = svc.create_draft(&CreateDraftRequest { mode: DraftMode::New, source_message_id: None, account_id: Some(ids.coda.clone()), opening: None }).unwrap();
+    assert!(!svc.discard_if_untouched(&n.id).unwrap());
+
+    // At startup, untouched replies left from last time go; the rest stay.
+    let left = svc.create_draft(&req(DraftMode::Reply)).unwrap();
+    let kept = svc.create_draft(&req(DraftMode::Reply)).unwrap();
+    svc.update_draft(&Draft { body_html: "<p>Draft in progress</p>".into(), ..kept.clone() }).unwrap();
+    assert_eq!(svc.discard_untouched_drafts().unwrap(), 1);
+    assert!(svc.get_draft(&left.id).is_err());
+    assert!(svc.get_draft(&kept.id).is_ok());
+    assert!(svc.get_draft(&n.id).is_ok());
+}

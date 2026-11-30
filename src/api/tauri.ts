@@ -43,6 +43,7 @@ export const tauriApi: MailApi = {
   pasteAttachments: (draftId) => call('paste_attachments', { draftId }),
   removeAttachment: (draftId, attachmentId) => call('remove_attachment', { draftId, attachmentId }),
   discardDraft: (draftId) => call('discard_draft', { draftId }),
+  discardIfUntouched: (draftId) => call('discard_if_untouched', { draftId }),
   sendDraft: (draftId) => call('send_draft', { draftId }),
   cancelSend: (draftId) => call('cancel_send', { draftId }),
 

@@ -417,6 +417,8 @@ export interface MailApi {
   pasteAttachments(draftId: string): Promise<Draft | null>;
   removeAttachment(draftId: string, attachmentId: string): Promise<Draft>;
   discardDraft(draftId: string): Promise<void>;
+  /** Discard a reply or forward nobody changed (not one popped out). True if it went. */
+  discardIfUntouched(draftId: string): Promise<boolean>;
   sendDraft(draftId: string): Promise<Draft>;
   /** Take a message in the Outbox back to Drafts; it won't be sent. Fails once it's going out. */
   cancelSend(draftId: string): Promise<Draft>;
