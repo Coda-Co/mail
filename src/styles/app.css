@@ -1930,15 +1930,71 @@ h3 {
 
 .attachment-chip .file-icon {
   flex-shrink: 0;
-  color: var(--text-muted);
 }
-.attachment-chip .file-pdf { color: var(--file-pdf); }
-.attachment-chip .file-slides { color: var(--file-slides); }
-.attachment-chip .file-sheet { color: var(--file-sheet); }
-.attachment-chip .file-doc { color: var(--file-doc); }
-.attachment-chip .file-image { color: var(--file-image); }
-.attachment-chip .file-audio,
-.attachment-chip .file-video { color: var(--file-media); }
+
+/* A received attachment: a file card with the type icon, the name, and type and size underneath. */
+.attachments:has(.attachment-card) {
+  gap: 10px;
+  margin: 4px 0;
+}
+
+.attachment-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 264px;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--bg);
+  box-shadow: 0 1px 2px rgba(38, 36, 33, 0.06);
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s, box-shadow 0.12s;
+}
+
+.attachment-card:hover {
+  background: var(--row-hover);
+  border-color: var(--tag-border);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.attachment-card[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--row-selected);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.attachment-card .file-icon {
+  flex-shrink: 0;
+}
+
+.attachment-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.attachment-card .name {
+  font-size: var(--fs-body);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachment-card .meta {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.attachment-card[aria-pressed='true'] .meta {
+  color: var(--text-secondary);
+}
 
 .attachment-chip .name {
   min-width: 0;

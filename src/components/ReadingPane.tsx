@@ -10,7 +10,7 @@ import { formatSize } from '../lib/text';
 import { Menu, useToast, type Anchor, type MenuItem } from './ui';
 import { MessageBody } from './MessageBody';
 import { splitQuoted } from '../lib/quoted';
-import { FileIcon } from './FileIcon';
+import { FileIcon, fileExtension } from './FileIcon';
 import { MeetingCard } from './MeetingCard';
 import { ProposedTimes } from './ProposedTimes';
 import { ClosedDraft, Compose, PoppedOutDraft } from './Compose';
@@ -121,7 +121,7 @@ export function AttachmentList({ message }: { message: Message }) {
         <button
           key={a.id}
           type="button"
-          className="attachment-chip"
+          className="attachment-card"
           aria-pressed={selected.includes(a.id)}
           title={`${a.name}\nDouble-click to open, ${isMac ? 'Cmd' : 'Ctrl'}+C to copy`}
           onClick={(e) => {
@@ -143,9 +143,11 @@ export function AttachmentList({ message }: { message: Message }) {
             }
           }}
         >
-          <FileIcon name={a.name} contentType={a.contentType} />
-          <span className="name">{a.name}</span>
-          <span className="size">{formatSize(a.size)}</span>
+          <FileIcon name={a.name} contentType={a.contentType} size={32} />
+          <span className="attachment-card-text">
+            <span className="name">{a.name}</span>
+            <span className="meta">{[fileExtension(a.name), formatSize(a.size)].filter(Boolean).join(' · ')}</span>
+          </span>
         </button>
       ))}
       <button
