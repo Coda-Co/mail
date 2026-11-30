@@ -143,7 +143,7 @@ export function AttachmentList({ message }: { message: Message }) {
             }
           }}
         >
-          <FileIcon name={a.name} contentType={a.contentType} size={32} />
+          <FileIcon name={a.name} contentType={a.contentType} size={32} tile />
           <span className="attachment-card-text">
             <span className="name">{a.name}</span>
             <span className="meta">{[fileExtension(a.name), formatSize(a.size)].filter(Boolean).join(' · ')}</span>
