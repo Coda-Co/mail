@@ -60,6 +60,8 @@ const COMMANDS: &[&str] = &[
     "ai_key_saved",
     "set_ai_key",
     "pop_out",
+    "open_calendar_window",
+    "show_main",
     "dock_back",
     "open_external",
     "show_web_account",

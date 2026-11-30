@@ -77,6 +77,8 @@ export const tauriApi: MailApi = {
   setAiKey: (key) => call('set_ai_key', { key }),
 
   popOut: (kind, id) => call('pop_out', { kind, id }),
+  openCalendarWindow: () => call('open_calendar_window'),
+  showMain: (hash) => call('show_main', { hash }),
   dockBack: (draftId) => call('dock_back', { draftId }),
 
   showWebAccount: (accountId, bounds) => call('show_web_account', { accountId, bounds }),

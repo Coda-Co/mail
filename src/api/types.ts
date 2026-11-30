@@ -462,6 +462,10 @@ export interface MailApi {
 
   /** Open a message or draft in its own window. */
   popOut(kind: 'message' | 'draft', id: string): Promise<void>;
+  /** The calendar in a window of its own (Ctrl+click Calendar in the rail). */
+  openCalendarWindow(): Promise<void>;
+  /** Bring the main window forward at a route (`#/mail`, `#/web/<id>`…). */
+  showMain(hash: string): Promise<void>;
   /** Close the pop-out window and show the draft inline again. */
   dockBack(draftId: string): Promise<void>;
 
@@ -524,4 +528,6 @@ export const EVENTS = {
   accountsChanged: 'accounts://changed',
   /** payload: UpdateStatus */
   updateStatus: 'update://status',
+  /** payload: { hash } — the main window should go to this route (sent from the calendar window) */
+  navigate: 'app://navigate',
 } as const;

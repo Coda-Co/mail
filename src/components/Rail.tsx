@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Calendar, Mail, Settings as Gear, Users } from 'lucide-react';
+import { api } from '../api';
 import { useApp } from '../state/app';
 import { keyLabel } from '../lib/platform';
 import { useCommand } from '../lib/commands';
@@ -9,7 +10,7 @@ function badgeText(n: number): string {
   return n > 99 ? '99+' : String(n);
 }
 
-function RailItem({ label, selected, onClick, children }: { label: string; selected: boolean; onClick: () => void; children: ReactNode }) {
+function RailItem({ label, selected, onClick, children }: { label: string; selected: boolean; onClick: (e: MouseEvent) => void; children: ReactNode }) {
   return (
     <div className={`rail-item${selected ? ' selected' : ''}`}>
       <button type="button" className="rail-button" aria-label={label} aria-current={selected ? 'page' : undefined} title={label} onClick={onClick}>
@@ -48,7 +49,11 @@ export function Rail() {
           </span>
           {unread > 0 && <span className="rail-badge">{badgeText(unread)}</span>}
         </RailItem>
-        <RailItem label={`Calendar\n${keyLabel('Mod+2')}`} selected={route.view === 'calendar'} onClick={() => app.navigate({ view: 'calendar' })}>
+        <RailItem
+          label={`Calendar\n${keyLabel('Mod+2')}\n${keyLabel('Mod')}+click: open in a new window`}
+          selected={route.view === 'calendar'}
+          onClick={(e) => (e.ctrlKey || e.metaKey ? void api.openCalendarWindow() : app.navigate({ view: 'calendar' }))}
+        >
           <span className="rail-icon">
             <Calendar size={18} />
           </span>

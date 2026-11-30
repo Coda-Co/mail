@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { WifiOff } from 'lucide-react';
-import { AppProvider, useApp } from './state/app';
+import { AppProvider, isCalendarWindow, parseHash, useApp } from './state/app';
 import { ToastProvider } from './components/ui';
 import { Rail } from './components/Rail';
 import { SearchSlot, TopBar } from './components/TopBar';
+import { SyncIndicator } from './components/SyncIndicator';
 import { MailView } from './views/MailView';
 import { CalendarView } from './views/CalendarView';
 import { PeopleView } from './views/PeopleView';
@@ -11,7 +12,7 @@ import { WebAccountView } from './views/WebAccountView';
 import { SettingsModal } from './views/SettingsModal';
 import { ComposeWindow, MessageWindow } from './views/PopOutWindows';
 import { runCommand, useCommand } from './lib/commands';
-import { EVENTS, onEvent } from './api';
+import { api, EVENTS, onEvent } from './api';
 import { isBrowserReserved, isTypingTarget, resolveShortcut } from './lib/shortcuts';
 import { isMac } from './lib/platform';
 
@@ -50,6 +51,9 @@ function Shell() {
   useWebAccountShortcuts();
   useCommand('goCalendar', () => app.navigate({ view: 'calendar' }));
   useCommand('goPeople', () => app.navigate({ view: 'people' }));
+  // Sent by the calendar window when something there opens mail, people or a web account.
+  const { navigate } = app;
+  useEffect(() => onEvent<{ hash: string }>(EVENTS.navigate, ({ hash }) => navigate(parseHash(hash))), [navigate]);
   // Outside the mail view, mail shortcuts switch to it first. In the mail
   // view these return false so MailView's own handlers run.
   useCommand('search', () => {
@@ -89,6 +93,37 @@ function Shell() {
   );
 }
 
+/** The calendar in a window of its own (#/calendar-window): the calendar view under a slim top bar. */
+function CalendarWindow() {
+  const app = useApp();
+  const [searchSlot, setSearchSlot] = useState<HTMLDivElement | null>(null);
+  useGlobalShortcuts();
+  useEffect(() => {
+    document.title = 'Calendar';
+  }, []);
+  // Ctrl+1 and Ctrl+3 go to the main window; Ctrl+2 is already here.
+  useCommand('goMail', () => void api.showMain('#/mail'));
+  useCommand('goPeople', () => void api.showMain('#/people'));
+  useCommand('goCalendar', () => {});
+  return (
+    <div className="app">
+      <main className="app-main">
+        <header className="topbar">
+          <div className="topbar-search" ref={setSearchSlot} />
+          <span className="spacer" />
+          <SyncIndicator />
+        </header>
+        <SearchSlot.Provider value={searchSlot}>
+          <div className="app-body">
+            <CalendarView />
+          </div>
+        </SearchSlot.Provider>
+      </main>
+      {app.settingsTab && <SettingsModal />}
+    </div>
+  );
+}
+
 function PopOut({ kind, id }: { kind: 'compose' | 'message'; id: string }) {
   useGlobalShortcuts();
   const app = useApp();
@@ -106,7 +141,7 @@ export function App() {
   const popout = hash.match(/^#\/(compose|message)\/(.+)$/);
   return (
     <ToastProvider>
-      <AppProvider>{popout ? <PopOut kind={popout[1] as 'compose' | 'message'} id={decodeURIComponent(popout[2])} /> : <Shell />}</AppProvider>
+      <AppProvider>{popout ? <PopOut kind={popout[1] as 'compose' | 'message'} id={decodeURIComponent(popout[2])} /> : isCalendarWindow ? <CalendarWindow /> : <Shell />}</AppProvider>
     </ToastProvider>
   );
 }

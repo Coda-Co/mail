@@ -2,7 +2,7 @@
 
 [[set]]
 identifier = "app-windows"
-description = "Everything the main, compose and message windows may call."
+description = "Everything the main, compose, message and calendar windows may call."
 permissions = [
   "allow-me",
   "allow-list-accounts",
@@ -62,6 +62,8 @@ permissions = [
   "allow-ai-key-saved",
   "allow-set-ai-key",
   "allow-pop-out",
+  "allow-open-calendar-window",
+  "allow-show-main",
   "allow-dock-back",
   "allow-open-external",
   "allow-show-web-account",

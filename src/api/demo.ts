@@ -1052,6 +1052,16 @@ export const demoApi: MailApi = {
       window.open(`${location.pathname}${location.search}#/message/${id}`, `message-${id}`, 'width=960,height=760');
     }
   },
+  async openCalendarWindow() {
+    if (hasWindow) window.open(`${location.pathname}${location.search}#/calendar-window`, 'calendar', 'width=1200,height=800');
+  },
+  async showMain(hash) {
+    // The demo's windows are browser tabs: send the opener there.
+    if (hasWindow && window.opener) {
+      window.opener.location.hash = hash;
+      window.opener.focus();
+    }
+  },
   async dockBack(draftId) {
     const d = state.drafts.find((x) => x.id === draftId);
     if (d) d.poppedOut = false;

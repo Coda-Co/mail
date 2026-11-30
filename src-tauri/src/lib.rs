@@ -132,6 +132,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::me,
+            commands::open_calendar_window,
+            commands::show_main,
             commands::list_accounts,
             commands::add_account,
             commands::add_web_account,

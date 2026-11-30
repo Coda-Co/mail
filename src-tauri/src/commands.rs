@@ -588,6 +588,41 @@ pub async fn pop_out(app: AppHandle, s: State<'_, AppState>, kind: PopKind, id: 
     Ok(())
 }
 
+/// Label of the calendar's own window (Ctrl+click Calendar in the rail).
+pub const CALENDAR_WINDOW: &str = "calendar";
+
+/// Open the calendar in a window of its own, or bring that window forward.
+#[tauri::command]
+pub async fn open_calendar_window(app: AppHandle) -> R<()> {
+    if let Some(w) = app.get_webview_window(CALENDAR_WINDOW) {
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        return Ok(());
+    }
+    let w = WebviewWindowBuilder::new(&app, CALENDAR_WINDOW, WebviewUrl::App("index.html#/calendar-window".into()))
+        .title("Calendar")
+        .inner_size(1200.0, 800.0)
+        .min_inner_size(640.0, 480.0)
+        .disable_drag_drop_handler()
+        .build()
+        .map_err(|e| Error::Other(e.to_string()))?;
+    let _ = w.set_focus();
+    Ok(())
+}
+
+/// Bring the main window forward and send it to a route (`#/mail`, `#/web/<id>`…): the
+/// calendar window has no mail or web accounts of its own, so it hands those off.
+#[tauri::command]
+pub async fn show_main(app: AppHandle, hash: String) -> R<()> {
+    if let Some(w) = app.get_window(MAIN) {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+    let _ = app.emit_to(MAIN, "app://navigate", json!({ "hash": hash }));
+    Ok(())
+}
+
 fn urlencode(s: &str) -> String {
     s.bytes()
         .map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })

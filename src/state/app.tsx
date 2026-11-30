@@ -10,6 +10,9 @@ export interface Route {
   param?: string;
 }
 
+/** This window is the calendar on its own (Ctrl+click Calendar in the rail). */
+export const isCalendarWindow = window.location.hash === '#/calendar-window';
+
 export function parseHash(hash: string): Route {
   const [, view = 'mail', ...rest] = hash.replace(/^#/, '').split('/');
   const param = rest.length ? decodeURIComponent(rest.join('/')) : undefined;
@@ -118,6 +121,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [reloadAccounts, bumpMail]);
 
   useEffect(() => {
+    if (isCalendarWindow) return;
     const onHash = () => setRoute(parseHash(window.location.hash));
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -138,6 +142,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const navigate = useCallback((r: Route) => {
     const hash = routeHash(r);
+    // The calendar window only shows the calendar: mail, people and web accounts open in
+    // the main window.
+    if (isCalendarWindow) {
+      if (r.view !== 'calendar') void api.showMain(hash);
+      return;
+    }
     if (window.location.hash !== hash) window.location.hash = hash;
     setRoute(r);
   }, []);

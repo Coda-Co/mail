@@ -1,11 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The app's own windows: main, pop-out compose and message windows.",
+  "description": "The app's own windows: main, pop-out compose and message windows, and the calendar window.",
   "windows": [
     "main",
     "compose-*",
-    "message-*"
+    "message-*",
+    "calendar"
   ],
   "permissions": [
     "core:default",
