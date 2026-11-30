@@ -1,6 +1,6 @@
 //! A message as an .eml file (RFC 5322 / MIME), for dragging out of the app into Explorer,
-//! Finder or another app. The server's own MIME copy is preferred; this builds one from the
-//! local store when that can't be fetched (offline, or the demo).
+//! Finder or another app. Built from the local store so the drag starts at once; the server's
+//! MIME copy is used only for header-only messages, which have no body stored.
 
 use crate::db::account::StoredMessage;
 use crate::model::{Address, Attachment};

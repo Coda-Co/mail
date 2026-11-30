@@ -259,14 +259,16 @@ pub async fn copy_attachments(app: AppHandle, s: State<'_, AppState>, message_id
 }
 
 /// Drag messages out of the app as .eml files, into Explorer, Finder or another app, as
-/// Outlook does. Called from the list row's dragstart: the files are written first (the
-/// server's MIME copy, or one built locally when offline), then the system drag starts while
-/// the mouse button is still held.
+/// Outlook does. Called from the list row's dragstart: the files are written first, then the
+/// system drag starts while the mouse button is still held. The file is built from the local
+/// store, so the drag starts at once; only a header-only message (outside the offline window)
+/// waits for the server's MIME copy, since locally it has no body.
 #[tauri::command]
 pub async fn drag_messages(app: AppHandle, window: tauri::WebviewWindow, s: State<'_, AppState>, message_ids: Vec<String>) -> R<()> {
     let mut paths = Vec::with_capacity(message_ids.len());
     for id in &message_ids {
-        let mime = if s.demo || !s.svc.is_online() { None } else { server_mime(&s, id).await };
+        let has_body = s.svc.stored_message(id)?.has_body;
+        let mime = if has_body || s.demo || !s.svc.is_online() { None } else { server_mime(&s, id).await };
         paths.push(s.svc.export_message(id, mime)?);
     }
     if paths.is_empty() {

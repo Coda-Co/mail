@@ -501,7 +501,8 @@ impl MailService {
     }
 
     /// Write a message to an .eml file named after its subject, for dragging out of the app.
-    /// `mime` is the server's copy; without it one is built from the local store. The file
+    /// `mime` is the server's copy; without it one is built from the local store (headers, body
+    /// and the attachments already cached). The file
     /// sits in the account's attachment cache, which prunes it once it's an hour old.
     pub fn export_message(&self, id: &str, mime: Option<Vec<u8>>) -> Result<PathBuf> {
         let (acc, raw) = ids::split(id)?;
