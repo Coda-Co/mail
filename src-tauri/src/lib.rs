@@ -243,10 +243,24 @@ pub(crate) static PERSISTED: std::sync::atomic::AtomicBool = std::sync::atomic::
 /// child web view at that moment cancels the drag and the button press, so the title bar
 /// seems dead. Wait until the left button is released, then only refocus if the window is
 /// still the active one (the click may have minimised it, say).
+///
+/// Only step in when the bare native window holds keyboard focus. Clicking into the page
+/// also reports the window as focused (Tauri synthesises the event from the web view's own
+/// focus), and refocusing a web view that already has focus makes WebView2 drop and regain
+/// it, which reports the window focused again: a loop that made selected text flicker.
 fn focus_interface_after_click(window: tauri::Window) {
     let focus = move |window: &tauri::Window| {
         if webaccounts::embedded_shown() || !window.is_focused().unwrap_or(false) {
             return;
+        }
+        #[cfg(target_os = "windows")]
+        {
+            use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetFocus;
+            let Ok(hwnd) = window.hwnd() else { return };
+            // SAFETY: GetFocus only reads this thread's focus state (we're on the main thread).
+            if unsafe { GetFocus() } as usize != hwnd.0 as usize {
+                return;
+            }
         }
         if let Some(w) = window.app_handle().get_webview(MAIN) {
             let _ = w.set_focus();
