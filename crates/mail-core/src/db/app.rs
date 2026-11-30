@@ -152,7 +152,8 @@ impl AppDb {
         let color = self.next_color()?;
         self.conn.execute(
             "UPDATE accounts SET kind = 'graph', color = ?2, tenant_id = ?3, home_account_id = ?4, web_unread = NULL,
-                    web_calendar = 0, web_calendar_synced_at = NULL, web_calendar_error = NULL WHERE id = ?1",
+                    web_calendar = 0, web_calendar_synced_at = NULL, web_calendar_error = NULL,
+                    sync_state = 'idle', sync_error = NULL WHERE id = ?1",
             params![id, color, tenant_id, home_account_id],
         )?;
         self.get_account(id)

@@ -115,7 +115,8 @@ export function MailboxTabs() {
   const tooltip = (a: Account, i: number) => {
     const lines = [a.displayName, a.email];
     if (a.kind === 'web') lines.push('Outlook on the web');
-    if (a.syncState === 'needsAuth') lines.push(`Sign-in needed${a.syncError ? `: ${a.syncError}` : ''}. Right-click to sign in again.`);
+    if (a.syncState === 'needsAuth')
+      lines.push(a.kind === 'web' ? 'Sign-in needed. Open the tab to sign in.' : `Sign-in needed${a.syncError ? `: ${a.syncError}` : ''}. Right-click to sign in again.`);
     else if (a.syncState === 'error' && a.syncError) lines.push(a.syncError);
     if (a.unread) lines.push(`${a.unread} unread`);
     if (i < SLOTS.length) lines.push(keyLabel(`Mod+${i + 4}`));
