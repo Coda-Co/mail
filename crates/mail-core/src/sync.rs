@@ -294,14 +294,22 @@ impl<'a> Syncer<'a> {
                 let id = v["id"].as_str().unwrap_or("").to_string();
                 if v.get("@removed").is_some() {
                     // Only delete if it is still recorded in this folder (it may have moved).
-                    self.db(|db| {
+                    let gone = self.db(|db| {
                         if let Ok(m) = db.get_message(&id) {
                             if m.raw_folder_id == folder {
                                 db.delete_message(&id)?;
                             }
                         }
-                        Ok(())
+                        // Gone from Drafts: a draft started here was sent (or deleted) elsewhere.
+                        if role == Some(FolderRole::Drafts) {
+                            return db.drop_drafts_gone_from_server(&id);
+                        }
+                        Ok(vec![])
                     })?;
+                    for d in gone {
+                        self.svc.delete_dropped_copies(&d.attachments);
+                        self.svc.events().draft_changed(&d.id);
+                    }
                     report.messages_changed += 1;
                     continue;
                 }

@@ -186,6 +186,28 @@ async fn reply_is_created_saved_and_sent() {
     assert_eq!(svc.sync_status().unwrap().outbox_held, 0);
 }
 
+#[tokio::test]
+async fn a_draft_sent_from_another_client_leaves_drafts() {
+    let (server, svc, acc, _) = setup().await;
+    let g = client(&server, Duration::from_secs(10));
+    Syncer::new(&svc, &g, acc.clone()).run().await.unwrap();
+    mount_reply_and_send(&server, 0).await;
+    let d = svc.create_draft(&CreateDraftRequest { mode: DraftMode::Reply, source_message_id: Some(format!("{}:M1", acc.id)), account_id: None, opening: None }).unwrap();
+    svc.update_draft(&Draft { body_html: "<p>Thanks</p>".into(), ..d.clone() }).unwrap();
+    Syncer::new(&svc, &g, svc.get_account(&acc.id).unwrap()).run().await.unwrap();
+    assert!(svc.get_draft(&d.id).is_ok(), "saved to the server, still a draft");
+
+    // Sent from Outlook on the web: the server draft leaves Drafts.
+    Mock::given(method("GET"))
+        .and(path("/empty-delta"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"value": [{"id": "D1", "@removed": {"reason": "deleted"}}], "@odata.deltaLink": format!("{}/empty-delta", server.uri())})))
+        .with_priority(1)
+        .mount(&server)
+        .await;
+    Syncer::new(&svc, &g, svc.get_account(&acc.id).unwrap()).run().await.unwrap();
+    assert!(svc.get_draft(&d.id).is_err(), "the local draft went with it");
+}
+
 async fn mount_reply_and_send(server: &MockServer, sends: u64) {
     Mock::given(method("POST")).and(path("/me/messages/M1/createReply")).respond_with(ResponseTemplate::new(201).set_body_json(json!({"id": "D1"}))).mount(server).await;
     Mock::given(method("PATCH")).and(path("/me/messages/D1")).respond_with(ResponseTemplate::new(200).set_body_json(json!({}))).mount(server).await;
