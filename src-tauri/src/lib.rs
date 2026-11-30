@@ -79,6 +79,10 @@ pub fn run() {
                 let dir = app.path().app_data_dir()?;
                 MailService::open(&dir)?
             };
+            // Replies opened and left untouched when the app last closed.
+            if let Err(e) = svc.discard_untouched_drafts() {
+                tracing::warn!("discarding untouched drafts: {e}");
+            }
             let svc = Arc::new(svc);
             svc.set_events(Arc::new(events::TauriEvents::new(handle.clone())));
             let state = AppState::new(svc.clone(), demo, &app.config().identifier);
@@ -165,6 +169,7 @@ pub fn run() {
             commands::paste_attachments,
             commands::remove_attachment,
             commands::discard_draft,
+            commands::discard_if_untouched,
             commands::send_draft,
             commands::cancel_send,
             commands::search,

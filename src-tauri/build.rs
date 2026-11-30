@@ -33,6 +33,7 @@ const COMMANDS: &[&str] = &[
     "paste_attachments",
     "remove_attachment",
     "discard_draft",
+    "discard_if_untouched",
     "send_draft",
     "cancel_send",
     "search",

@@ -117,6 +117,7 @@ export function MailView() {
 
   const account = scope.accountId ? accountById(scope.accountId) : undefined;
   const folderName = useMemo(() => scopeTitle(scope, folders), [scope, folders]);
+  const sentFolderIds = useMemo(() => new Set(folders.filter((f) => f.role === 'sent').map((f) => f.id)), [folders]);
   const scopeLabel = account ? `${folderName}, ${account.displayName}` : folderName;
 
   useEffect(() => {
@@ -324,6 +325,7 @@ export function MailView() {
         )}
         <MessageList
           draftTags={searchActive || scope.tab !== 'outbox'}
+          sentFolderIds={sentFolderIds}
           messages={list}
           selectedId={selection?.id ?? null}
           onSelect={select}

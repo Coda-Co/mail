@@ -118,6 +118,13 @@ interface Props {
 
 export function Compose({ initial, layout, onDone, autoFocus }: Props) {
   const { draft, update, replace, save, saveState, touched } = useDraft(initial);
+  const mounted = useRef(false);
+  // Sent, discarded, closed, popped out or docked back: not abandoned.
+  const ended = useRef(false);
+  const done = (outcome: Parameters<Props['onDone']>[0]) => {
+    ended.current = true;
+    onDone(outcome);
+  };
   const toast = useToast();
   const { sync, openSettings, settings } = useApp();
   const subjectField = useFieldCapitals(settings.autocapitalize);
@@ -155,7 +162,7 @@ export function Compose({ initial, layout, onDone, autoFocus }: Props) {
       else if (result.status === 'unknown') toast('Held: it may not have sent. Check Sent before trying again.');
       else if (result.status === 'failed') throw new Error(result.error ?? 'Sending failed.');
       else toast('Sent');
-      onDone('sent');
+      done('sent');
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -165,8 +172,27 @@ export function Compose({ initial, layout, onDone, autoFocus }: Props) {
 
   const discard = async () => {
     await api.discardDraft(draft.id);
-    onDone('discarded');
+    done('discarded');
   };
+
+  // Left without a change (moved to another message, closed the thread): a reply or
+  // forward nobody touched isn't kept in Drafts. Once sent, discarded, closed, popped out
+  // or docked back, the draft carries on elsewhere and is left alone. The check waits a
+  // tick after unmount so React's dev double-mount doesn't count as leaving, and the core
+  // keeps any draft that has been changed, here or in another window.
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      const d = draftRef.current;
+      if (d.mode === 'new' || d.edited !== false || touched.current || ended.current) return;
+      setTimeout(() => {
+        if (!mounted.current) api.discardIfUntouched(d.id).catch(() => {});
+      }, 0);
+    };
+  }, [touched]);
 
   // Escape closes the draft, like closing a compose window in Outlook: a
   // reply or forward nobody has changed, or a new message with no content,
@@ -182,16 +208,17 @@ export function Compose({ initial, layout, onDone, autoFocus }: Props) {
     if (layout === 'inline' && !root.current?.contains(document.activeElement)) return false;
     void worthKeeping()
       .catch(() => true)
-      .then((keep) => (keep ? save().then(() => onDone('closed')) : discard()));
+      .then((keep) => (keep ? save().then(() => done('closed')) : discard()));
   });
 
   const popOut = async () => {
     await save();
     await api.popOut('draft', draft.id);
-    onDone('poppedOut');
+    done('poppedOut');
   };
 
   const dockBack = async () => {
+    ended.current = true;
     await save();
     await api.dockBack(draft.id);
   };

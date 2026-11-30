@@ -796,6 +796,12 @@ export const demoApi: MailApi = {
     changed(d ? [d.accountId] : []);
     emit(EVENTS.draftDocked, { draftId });
   },
+  async discardIfUntouched(draftId) {
+    const d = state.drafts.find((x) => x.id === draftId);
+    if (!d || d.mode === 'new' || d.edited !== false || d.status !== 'editing' || d.poppedOut) return false;
+    await demoApi.discardDraft(draftId);
+    return true;
+  },
   async sendDraft(draftId) {
     const d = getDraftState(draftId);
     if (d.to.length + d.cc.length + d.bcc.length === 0) throw new Error('Add at least one recipient.');

@@ -4,12 +4,32 @@ import { api } from '../api';
 import type { MessageSummary } from '../api/types';
 import { listTime } from '../lib/dates';
 
-export function MessageRow({ m, selected, onSelect, draftTag = true }: { m: MessageSummary; selected: boolean; onSelect: () => void; draftTag?: boolean }) {
+/** Who a row names: the sender, or the recipients for drafts and mail I sent. */
+export function rowPeople(m: MessageSummary, sent: boolean): string {
+  if (!m.isDraft && !sent) return m.from.name || m.from.email;
+  const to = m.to.map((a) => a.name || a.email).join(', ');
+  return to || (m.isDraft ? 'No recipients' : m.from.name || m.from.email);
+}
+
+export function MessageRow({
+  m,
+  selected,
+  onSelect,
+  draftTag = true,
+  sent = false,
+}: {
+  m: MessageSummary;
+  selected: boolean;
+  onSelect: () => void;
+  draftTag?: boolean;
+  /** In Sent: name the recipients, not me. */
+  sent?: boolean;
+}) {
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView({ block: 'nearest' });
   }, [selected]);
-  const who = m.isDraft ? (m.to.map((a) => a.name || a.email).join(', ') || 'No recipients') : m.from.name || m.from.email;
+  const who = rowPeople(m, sent);
   return (
     <button
       ref={ref}
@@ -59,6 +79,7 @@ export function MessageList({
   footer,
   header,
   draftTags = true,
+  sentFolderIds,
 }: {
   messages: MessageSummary[];
   selectedId: string | null;
@@ -69,6 +90,8 @@ export function MessageList({
   header?: React.ReactNode;
   /** Mark drafts "Draft" (not in the Outbox, where everything has already been sent). */
   draftTags?: boolean;
+  /** Sent folders: their rows name the recipients. Search results can mix folders. */
+  sentFolderIds?: ReadonlySet<string>;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   return (
@@ -83,7 +106,7 @@ export function MessageList({
     >
       {header}
       {messages.map((m) => (
-        <MessageRow key={m.id} m={m} selected={m.id === selectedId} onSelect={() => onSelect(m)} draftTag={draftTags} />
+        <MessageRow key={m.id} m={m} selected={m.id === selectedId} onSelect={() => onSelect(m)} draftTag={draftTags} sent={!!sentFolderIds?.has(m.folderId)} />
       ))}
       {messages.length === 0 && <div className="list-empty">{empty}</div>}
       {footer}

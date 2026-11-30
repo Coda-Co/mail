@@ -967,6 +967,25 @@ impl AccountDb {
         Ok(())
     }
 
+    /// The server draft behind local drafts has left Drafts: sent (or deleted) from another
+    /// client, such as Outlook on the web or a phone. Drafts with nothing unsaved here go with it;
+    /// returned so their attachment copies can be cleared. One with unsaved edits stays.
+    pub fn drop_drafts_gone_from_server(&self, server_id: &str) -> Result<Vec<Draft>> {
+        let mut st = self.conn.prepare(&format!(
+            "SELECT {} FROM drafts WHERE server_id = ?1 AND saved_to_server = 1 AND status IN ('editing', 'failed')",
+            Self::DRAFT_COLS
+        ))?;
+        let gone = st.query_map([server_id], |r| self.row_draft(r).map(|x| x.0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+        for d in &gone {
+            let raw = crate::ids::split(&d.id)?.1.to_string();
+            for op in self.ops_for_draft(&raw)? {
+                self.op_done(op.id)?;
+            }
+            self.delete_draft(&raw)?;
+        }
+        Ok(gone)
+    }
+
     /// Drafts adopted from a server draft (their id is the server id) whose server copy has gone,
     /// sent or deleted elsewhere, with nothing unsaved here. Before the fix in get_draft, opening a
     /// draft's server copy made such a duplicate, which stayed in Drafts after the original sent.
