@@ -375,6 +375,21 @@ impl MailService {
         Ok(old)
     }
 
+    /// Web accounts: record whether Outlook on the web is signed in (an Outlook page loaded) or
+    /// waiting at Microsoft's sign-in page. Shown as "sign-in needed" on the account's tab.
+    pub fn set_web_signed_in(&self, id: &str, signed_in: bool) -> Result<()> {
+        let a = self.app().get_account(id)?;
+        if a.kind != AccountKind::Web {
+            return Ok(());
+        }
+        let want = if signed_in { SyncState::Idle } else { SyncState::NeedsAuth };
+        if a.sync_state != want {
+            self.app().set_sync_state(id, want, None)?;
+            self.events().accounts_changed();
+        }
+        Ok(())
+    }
+
     // ================================================================= folders & lists
 
     /// One account's folders, or (no account) the standard folders summed across Graph accounts

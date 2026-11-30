@@ -523,8 +523,21 @@ fn is_outlook(url: &tauri::Url) -> bool {
     url.scheme() == "https" && url.host_str().is_some_and(|h| OUTLOOK_HOSTS.contains(&h))
 }
 
+/// Microsoft's sign-in pages: the view landing on one means Outlook is waiting for the user to sign in.
+fn is_login(url: &tauri::Url) -> bool {
+    url.scheme() == "https" && url.host_str().is_some_and(|h| LOGIN_URLS.iter().any(|base| base.strip_prefix("https://").and_then(|b| b.strip_suffix('/')) == Some(h)))
+}
+
 fn on_page_load(webview: &Webview, url: &tauri::Url, event: PageLoadEvent) {
     let app = webview.app_handle();
+    // Flag the tab while the view sits at the sign-in page; clear it once Outlook loads.
+    if matches!(event, PageLoadEvent::Finished) && (is_login(url) || is_outlook(url)) {
+        if let (Some(id), Some(s)) = (account_of(webview), app.try_state::<AppState>()) {
+            if let Err(e) = s.svc.set_web_signed_in(&id, is_outlook(url)) {
+                tracing::debug!("web sign-in state for {id}: {e}");
+            }
+        }
+    }
     let (Some(id), Some(cal)) = (account_of(webview), app.try_state::<WebCalendars>()) else { return };
     match event {
         PageLoadEvent::Started => cal.page_started(&id),
@@ -798,5 +811,14 @@ mod tests {
         assert!(is_outlook(&tauri::Url::parse("https://outlook.cloud.microsoft/calendar/view/workweek").unwrap()));
         assert!(!is_outlook(&tauri::Url::parse("https://login.microsoftonline.com/common").unwrap()));
         assert!(!is_outlook(&tauri::Url::parse("http://outlook.office.com/").unwrap()));
+    }
+
+    #[test]
+    fn sign_in_pages_count_as_waiting_for_sign_in() {
+        assert!(is_login(&tauri::Url::parse("https://login.microsoftonline.com/common/oauth2/v2.0/authorize?x=1").unwrap()));
+        assert!(is_login(&tauri::Url::parse("https://login.live.com/login.srf").unwrap()));
+        assert!(!is_login(&tauri::Url::parse("https://outlook.office.com/mail/").unwrap()));
+        assert!(!is_login(&tauri::Url::parse("http://login.microsoftonline.com/").unwrap()));
+        assert!(!is_login(&tauri::Url::parse("https://login.microsoftonline.com.evil.example/").unwrap()));
     }
 }
