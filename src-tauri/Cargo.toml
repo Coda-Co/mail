@@ -36,6 +36,8 @@ sha2 = "0.10"
 urlencoding = "2"
 uuid.workspace = true
 clipboard-rs = { version = "0.3", default-features = false }
+# Native drag of files out of the window, so messages drop into Explorer, Finder or another app.
+drag = "2"
 # Re-exported by tauri for Webview::set_cookie; named directly so we can rewrite the sign-in
 # session cookies as persistent (see webaccounts::persist_auth_cookies).
 cookie = "0.18"

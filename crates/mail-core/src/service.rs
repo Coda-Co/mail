@@ -500,6 +500,20 @@ impl MailService {
         self.with_account(acc, |db| db.get_message(raw))
     }
 
+    /// Write a message to an .eml file named after its subject, for dragging out of the app.
+    /// `mime` is the server's copy; without it one is built from the local store. The file
+    /// sits in the account's attachment cache, which prunes it once it's an hour old.
+    pub fn export_message(&self, id: &str, mime: Option<Vec<u8>>) -> Result<PathBuf> {
+        let (acc, raw) = ids::split(id)?;
+        let stored = self.stored_message(id)?;
+        let bytes = mime.unwrap_or_else(|| crate::eml::build(&stored));
+        let dir = self.paths.attachments_dir(acc).join(format!("{}-message", crate::sync::short_hash(raw)));
+        std::fs::create_dir_all(&dir)?;
+        let path = dir.join(crate::eml::file_name(&stored.message.summary.subject));
+        std::fs::write(&path, bytes)?;
+        Ok(path)
+    }
+
     pub fn get_message(&self, id: &str) -> Result<Message> {
         let m = self.stored_message(id)?.message;
         self.render(m, false)

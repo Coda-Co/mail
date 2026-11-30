@@ -22,6 +22,7 @@ const COMMANDS: &[&str] = &[
     "show_remote_images_once",
     "open_attachment",
     "copy_attachments",
+    "drag_messages",
     "create_draft",
     "get_draft",
     "update_draft",

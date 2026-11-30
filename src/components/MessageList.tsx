@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Flag, Paperclip } from 'lucide-react';
+import { api } from '../api';
 import type { MessageSummary } from '../api/types';
 import { listTime } from '../lib/dates';
 
@@ -17,6 +18,13 @@ export function MessageRow({ m, selected, onSelect, draftTag = true }: { m: Mess
       onClick={onSelect}
       aria-current={selected}
       data-id={m.id}
+      // Drag a message out as an .eml file, into Explorer, Finder or another app. The web
+      // view's own drag is cancelled; the core starts a native file drag instead.
+      draggable={!m.isDraft}
+      onDragStart={(e) => {
+        e.preventDefault();
+        api.dragMessages([m.id]).catch((err) => console.warn('drag failed', err));
+      }}
     >
       <span className="line">
         <span className="from">

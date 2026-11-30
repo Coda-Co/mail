@@ -4,6 +4,7 @@
 mod badge;
 mod commands;
 mod clipboard;
+mod drag;
 mod events;
 mod state;
 mod tray;
@@ -153,6 +154,7 @@ pub fn run() {
             commands::show_remote_images_once,
             commands::open_attachment,
             commands::copy_attachments,
+            commands::drag_messages,
             commands::create_draft,
             commands::get_draft,
             commands::update_draft,

@@ -5,6 +5,7 @@ pub mod auth;
 pub mod db;
 pub mod demo;
 pub mod disk;
+pub mod eml;
 pub mod error;
 pub mod graph;
 pub mod html;

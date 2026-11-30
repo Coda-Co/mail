@@ -258,6 +258,50 @@ pub async fn copy_attachments(app: AppHandle, s: State<'_, AppState>, message_id
     rx.await.map_err(|e| Error::Other(e.to_string()))?
 }
 
+/// Drag messages out of the app as .eml files, into Explorer, Finder or another app, as
+/// Outlook does. Called from the list row's dragstart: the files are written first (the
+/// server's MIME copy, or one built locally when offline), then the system drag starts while
+/// the mouse button is still held.
+#[tauri::command]
+pub async fn drag_messages(app: AppHandle, window: tauri::WebviewWindow, s: State<'_, AppState>, message_ids: Vec<String>) -> R<()> {
+    let mut paths = Vec::with_capacity(message_ids.len());
+    for id in &message_ids {
+        let mime = if s.demo || !s.svc.is_online() { None } else { server_mime(&s, id).await };
+        paths.push(s.svc.export_message(id, mime)?);
+    }
+    if paths.is_empty() {
+        return Ok(());
+    }
+    // The drag runs on the main thread, as the system wants (on Windows it blocks there until
+    // the drop, pumping messages as it goes).
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(crate::drag::start(&window, paths));
+    })
+    .map_err(|e| Error::Other(e.to_string()))?;
+    rx.await.map_err(|e| Error::Other(e.to_string()))?
+}
+
+/// The server's MIME copy, or None (logged) if it can't be had quickly: the user is holding
+/// the mouse button down, so a slow fetch falls back to the local copy.
+async fn server_mime(s: &AppState, id: &str) -> Option<Vec<u8>> {
+    let (acc, raw) = ids::split(id).ok()?;
+    let account = s.svc.get_account(acc).ok()?;
+    let g = s.graph(&account).ok()?;
+    let syncer = Syncer::new(&s.svc, &g, account);
+    match tokio::time::timeout(std::time::Duration::from_secs(4), syncer.message_mime(raw)).await {
+        Ok(Ok(bytes)) => Some(bytes),
+        Ok(Err(e)) => {
+            tracing::warn!("MIME for {id}: {e}; dragging the local copy");
+            None
+        }
+        Err(_) => {
+            tracing::warn!("MIME for {id} timed out; dragging the local copy");
+            None
+        }
+    }
+}
+
 // ---------------------------------------------------------------- drafts
 
 #[tauri::command]
