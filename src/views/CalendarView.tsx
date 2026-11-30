@@ -152,7 +152,7 @@ function EventModal({ event, onClose, onChanged, onEdit, onDeleted }: { event: C
               style={{ marginRight: 'auto' }}
               onClick={() => setConfirmDelete(true)}
             >
-              {event.attendees.length > 1 ? 'Cancel event' : 'Delete'}
+              {otherAttendees(event).length > 0 ? 'Cancel event' : 'Delete'}
             </button>
             {replyButtons}
             <button type="button" className="btn" onClick={onEdit}>
@@ -276,8 +276,9 @@ function retimed(event: CalendarEvent, start: Date, end: Date): EventInput {
 function DeleteEventModal({ event, onCancel, onDeleted }: { event: CalendarEvent; onCancel: () => void; onDeleted: () => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const meeting = event.attendees.length > 1;
+  // Graph usually leaves the organiser off the attendee list, so one other person is a meeting.
   const invitees = otherAttendees(event);
+  const meeting = invitees.length > 0;
   const remove = async () => {
     setBusy(true);
     try {
@@ -298,7 +299,7 @@ function DeleteEventModal({ event, onCancel, onDeleted }: { event: CalendarEvent
       footer={
         <>
           <span className="hint" style={{ marginRight: 'auto' }}>
-            {meeting && invitees.length > 0 ? 'Attendees get a cancellation.' : ''}
+            {meeting ? 'Attendees get a cancellation.' : ''}
           </span>
           <button type="button" className="btn" autoFocus onClick={onCancel}>
             {meeting ? 'Keep event' : 'Cancel'}
