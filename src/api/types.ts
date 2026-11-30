@@ -398,6 +398,8 @@ export interface MailApi {
   openAttachment(messageId: string, attachmentId: string): Promise<void>;
   /** Puts the files on the system clipboard, downloading any not cached yet. */
   copyAttachments(messageId: string, attachmentIds: string[]): Promise<void>;
+  /** Starts a system drag of the messages as .eml files (call from dragstart, button held). */
+  dragMessages(messageIds: string[]): Promise<void>;
 
   /** `opening`: plain text for the body's first line (e.g. "Thanks, Wednesday 16 December, 11:30–12:30 works for me."). */
   createDraft(req: { mode: DraftMode; sourceMessageId?: string; accountId?: string; opening?: string }): Promise<Draft>;

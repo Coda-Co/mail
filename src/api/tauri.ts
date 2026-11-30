@@ -28,6 +28,7 @@ export const tauriApi: MailApi = {
   showRemoteImagesOnce: (messageId) => call('show_remote_images_once', { messageId }),
   openAttachment: (messageId, attachmentId) => call('open_attachment', { messageId, attachmentId }),
   copyAttachments: (messageId, attachmentIds) => call('copy_attachments', { messageId, attachmentIds }),
+  dragMessages: (messageIds) => call('drag_messages', { messageIds }),
 
   createDraft: (req) => call('create_draft', { req }),
   getDraft: (draftId) => call('get_draft', { draftId }),

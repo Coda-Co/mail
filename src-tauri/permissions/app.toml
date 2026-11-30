@@ -24,6 +24,7 @@ permissions = [
   "allow-show-remote-images-once",
   "allow-open-attachment",
   "allow-copy-attachments",
+  "allow-drag-messages",
   "allow-create-draft",
   "allow-get-draft",
   "allow-update-draft",

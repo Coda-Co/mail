@@ -659,6 +659,9 @@ export const demoApi: MailApi = {
   async copyAttachments() {
     /* The desktop app puts the cached files on the system clipboard. */
   },
+  async dragMessages() {
+    /* The desktop app drags the messages out as .eml files. */
+  },
 
   async createDraft(req) {
     const source = req.sourceMessageId ? getMsg(req.sourceMessageId) : undefined;

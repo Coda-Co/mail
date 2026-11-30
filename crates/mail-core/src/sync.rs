@@ -565,6 +565,11 @@ impl<'a> Syncer<'a> {
         Ok(p)
     }
 
+    /// The server's MIME copy of a message (headers, body and attachments), as an .eml file has it.
+    pub async fn message_mime(&self, raw_id: &str) -> Result<Vec<u8>> {
+        self.graph.get_bytes(&format!("/me/messages/{}/$value", quote(raw_id))).await
+    }
+
     /// Server search beyond the offline window. Results are stored as headers.
     pub async fn search_server(&self, q: &SearchQuery) -> Result<Vec<String>> {
         let mut kql = vec![];
@@ -1140,7 +1145,7 @@ fn friendly_send_error(e: &Error) -> String {
     }
 }
 
-fn short_hash(s: &str) -> String {
+pub(crate) fn short_hash(s: &str) -> String {
     use sha2::{Digest, Sha256};
     Sha256::digest(s.as_bytes()).iter().take(8).map(|b| format!("{b:02x}")).collect()
 }
