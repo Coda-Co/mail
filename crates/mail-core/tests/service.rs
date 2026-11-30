@@ -674,3 +674,16 @@ fn reading_unread_mail_is_reported() {
     let gone = format!("{}:no-such-message", ids.harbour);
     assert_eq!(svc.still_unread(&[id.clone(), gone]), vec![id]);
 }
+
+#[test]
+fn replying_to_my_own_message_goes_to_its_recipients() {
+    let (svc, ids) = setup();
+    let src = format!("{}:m-sent1", ids.coda);
+    for mode in [DraftMode::Reply, DraftMode::ReplyAll] {
+        let d = svc.create_draft(&CreateDraftRequest { mode, source_message_id: Some(src.clone()), account_id: None, opening: None }).unwrap();
+        let to: Vec<&str> = d.to.iter().map(|a| a.email.as_str()).collect();
+        assert_eq!(to, vec!["elena@marsh.example"], "{mode:?} goes to Elena, not me");
+        assert!(d.cc.is_empty());
+        svc.discard_draft(&d.id).unwrap();
+    }
+}
