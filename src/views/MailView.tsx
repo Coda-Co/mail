@@ -174,7 +174,7 @@ export function MailView() {
     const sel = openByScope.get(scopeKey(scope)) ?? null;
     restored.current = sel?.kind === 'message' ? sel.id : null;
     setSelectionState(sel);
-    setSearch((s) => ({ query: { text: '', field: s.query.field, scope, allFolders: false } }));
+    setSearch((s) => ({ query: { text: '', field: s.query.field, scope, allFolders: false, unread: s.query.unread, hasAttachment: s.query.hasAttachment } }));
     setResult(null);
   }, [scope]);
 
@@ -186,9 +186,18 @@ export function MailView() {
     }
   }, [search.query.field]);
 
+  // Unread and Has attachment can be on without search open: they filter the folder in place.
+  const quickFilter = !!search.query.unread || !!search.query.hasAttachment;
+  const filtering = searchActive || quickFilter;
+
+  // Opening search starts with an empty reading pane, not the message that was open.
+  useEffect(() => {
+    if (searchActive) setSelectionState(null);
+  }, [searchActive]);
+
   // Search filters the current view, as you type.
   useEffect(() => {
-    if (!searchActive) {
+    if (!filtering) {
       setResult(null);
       setSearchPending(false);
       setSearchError(null);
@@ -232,19 +241,19 @@ export function MailView() {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [searchActive, search, scope, mailVersion]);
+  }, [filtering, search, scope, mailVersion]);
 
   // While a search runs the list shows "Searching…", never the folder's mail or the previous query's results.
-  const list = searchActive ? (searchPending || searchError ? [] : (result?.messages ?? [])) : (messages ?? []);
+  const list = filtering ? (searchPending || searchError ? [] : (result?.messages ?? [])) : (messages ?? []);
 
   const loadMore = useCallback(() => {
-    if (!hasMore || searchActive || !messages) return;
+    if (!hasMore || filtering || !messages) return;
     setHasMore(false);
     api.listMessages(scope, PAGE, messages.length - extra.current).then((more) => {
       setMessages((m) => [...(m ?? []), ...more.filter((x) => !m?.some((y) => y.id === x.id))]);
       setHasMore(more.length === PAGE);
     });
-  }, [hasMore, searchActive, messages, scope]);
+  }, [hasMore, filtering, messages, scope]);
 
   const select = (m: MessageSummary) => {
     if (scope.tab === 'unread' && !m.isDraft) keptInUnread.current.set(m.id, m);
@@ -272,13 +281,11 @@ export function MailView() {
 
   const closeSearch = () => {
     setSearchActive(false);
-    setSearch((s) => ({ query: { text: '', field: s.query.field, scope, allFolders: false } }));
+    // The quick filters stay as they were; they're toggled beside the closed search too.
+    setSearch((s) => ({ query: { text: '', field: s.query.field, scope, allFolders: false, unread: s.query.unread, hasAttachment: s.query.hasAttachment } }));
   };
 
-  const openSearchWith = (patch: Partial<SearchState['query']>) => {
-    setSearch((s) => ({ ...s, query: { ...s.query, ...patch } }));
-    setSearchActive(true);
-  };
+  const toggleQuick = (key: 'unread' | 'hasAttachment') => setSearch((s) => ({ ...s, query: { ...s.query, [key]: !s.query[key] } }));
 
   useCommand('newMessage', () => void newMessage());
   useCommand('next', () => move(1));
@@ -382,7 +389,7 @@ export function MailView() {
           empty={
             messages === null
               ? 'Loading…'
-              : searchActive
+              : filtering
                 ? searchError
                   ? `Search failed: ${searchError}`
                   : searchPending || !result
@@ -430,12 +437,12 @@ export function MailView() {
               <span className="label">Search mail</span>
               <span className="kbd-hint">{keyLabel('Mod+E')}</span>
             </button>
-            {/* The quick filters are always there; picking one opens search with it on. */}
+            {/* Always there; they filter the folder without opening search. */}
             <div className="facets" role="group" aria-label="Filters">
-              <button type="button" className="chip" aria-pressed={false} onClick={() => openSearchWith({ hasAttachment: true })}>
+              <button type="button" className={`chip${search.query.hasAttachment ? ' active' : ''}`} aria-pressed={!!search.query.hasAttachment} onClick={() => toggleQuick('hasAttachment')}>
                 Has attachment
               </button>
-              <button type="button" className="chip" aria-pressed={false} onClick={() => openSearchWith({ unread: true })}>
+              <button type="button" className={`chip${search.query.unread ? ' active' : ''}`} aria-pressed={!!search.query.unread} onClick={() => toggleQuick('unread')}>
                 Unread
               </button>
             </div>
