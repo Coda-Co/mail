@@ -341,24 +341,27 @@ export function MailView() {
       return !shown;
     });
 
-  // Above the reading pane's top-right corner, at the end of the search row, with the agenda toggle.
+  // Above the reading pane's top-right corner, at the end of the search row.
   const newEmailButton = (
     <div className="view-search-end">
-      <button
-        type="button"
-        className="btn btn-ghost btn-icon agenda-toggle"
-        onClick={toggleAgenda}
-        aria-pressed={agendaShown}
-        title={agendaShown ? 'Hide agenda' : 'Show agenda'}
-        aria-label={agendaShown ? 'Hide agenda' : 'Show agenda'}
-      >
-        {agendaShown ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
-      </button>
-      <button type="button" className="btn btn-primary new-email" onClick={() => void newMessage()} title={`New email (${keyLabel('Mod+N')})`}>
-        <SquarePen size={15} />
-        New email
+      <button type="button" className="btn btn-ghost btn-icon new-email" onClick={() => void newMessage()} title={`New email (${keyLabel('Mod+N')})`} aria-label="New email">
+        <SquarePen size={18} />
       </button>
     </div>
+  );
+
+  // In the agenda's top-right corner; with the agenda hidden, alone in a slim strip where it was.
+  const agendaToggle = (
+    <button
+      type="button"
+      className="btn btn-ghost btn-icon agenda-toggle"
+      onClick={toggleAgenda}
+      aria-expanded={agendaShown}
+      title={agendaShown ? 'Hide agenda' : 'Show agenda'}
+      aria-label={agendaShown ? 'Hide agenda' : 'Show agenda'}
+    >
+      {agendaShown ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
+    </button>
   );
 
   const panes = (
@@ -441,11 +444,13 @@ export function MailView() {
         )}
         {panes}
       </div>
-      {agendaShown && (
+      {agendaShown ? (
         <>
           <Resizer variable="--agenda-w" pane="after" label="Resize agenda" className="agenda-resizer" />
-          <Agenda />
+          <Agenda toggle={agendaToggle} />
         </>
+      ) : (
+        <div className="agenda-collapsed">{agendaToggle}</div>
       )}
     </div>
   );

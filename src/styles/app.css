@@ -367,17 +367,13 @@ h3 {
   align-items: center;
 }
 
-.view-search .new-email {
-  height: 36px;
-}
-
-.view-search-end {
-  gap: 4px;
-}
-
+.view-search .new-email,
 .agenda-toggle {
   width: 36px;
   height: 36px;
+}
+
+.agenda-toggle {
   color: var(--text-muted);
 }
 
@@ -2604,11 +2600,27 @@ h3 {
   width: var(--agenda-w);
   /* No panel: the agenda sits on the canvas beside the mail, top aligned with the subject. */
   background: var(--reading-canvas);
-  padding: 24px 22px 24px 4px;
+  padding: 20px 22px 24px 4px;
   display: flex;
   flex-direction: column;
   gap: 18px;
   overflow-y: auto;
+}
+
+/* Level with the search row beside it; the days start level with the cards. */
+.agenda-head {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  height: 36px;
+  margin-right: -8px;
+}
+
+/* The agenda hidden: just its toggle, where the agenda's corner was. */
+.agenda-collapsed {
+  flex: 0 0 auto;
+  padding: 20px 14px 0 0;
+  background: var(--reading-canvas);
 }
 
 /* The canvas runs behind the resize handle between the mail and the agenda too. */
@@ -4399,7 +4411,7 @@ h3 {
 @media (max-width: 1279px) {
   .agenda,
   .agenda-resizer,
-  .agenda-toggle {
+  .agenda-collapsed {
     display: none;
   }
 }

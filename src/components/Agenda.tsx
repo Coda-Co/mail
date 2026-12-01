@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import type { AgendaDay, CalendarEvent } from '../api/types';
 import { useApp } from '../state/app';
@@ -36,7 +36,8 @@ export function eventWhere(e: CalendarEvent): string {
  * Today and tomorrow beside the mail, on the canvas with no panel around it; "Show more"
  * adds the rest of the five days (remembered). A day's label opens the calendar there.
  */
-export function Agenda() {
+/** `toggle` (hide the agenda) sits at the top right, level with the search row beside it. */
+export function Agenda({ toggle }: { toggle?: ReactNode } = {}) {
   const app = useApp();
   const [days, setDays] = useState<AgendaDay[] | null>(null);
   const [more, setMore] = useState(remembered);
@@ -65,6 +66,7 @@ export function Agenda() {
 
   return (
     <aside className="agenda" aria-label="Agenda">
+      {toggle && <div className="agenda-head">{toggle}</div>}
       {days === null && <div className="agenda-day"><span className="none">Loading…</span></div>}
       {days?.slice(0, more ? days.length : SHORT).map((d) => (
         <div key={d.date} className="agenda-day">
