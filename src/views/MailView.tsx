@@ -1,4 +1,4 @@
-import { LoaderCircle, Search, SquarePen } from 'lucide-react';
+import { LoaderCircle, PanelRightClose, PanelRightOpen, Search, SquarePen } from 'lucide-react';
 import { keyLabel } from '../lib/platform';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
@@ -24,6 +24,15 @@ const openByScope = new Map<string, Selection>();
 const scopeKey = (s: ViewScope) => `${s.accountId ?? ''}|${'role' in s.folder ? `role:${s.folder.role}` : `id:${s.folder.id}`}|${s.tab}`;
 
 const FIELD_KEY = 'mail.searchField';
+const AGENDA_KEY = 'mail.agendaShown';
+
+function agendaRemembered(): boolean {
+  try {
+    return localStorage.getItem(AGENDA_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
 const FIELDS: SearchField[] = ['from', 'to', 'subject', 'content', 'all'];
 
 /** The search field last used; From by default. */
@@ -321,9 +330,30 @@ export function MailView() {
     if (result && !result.fromServer && result.messages.length === 0 && search.query.text.trim()) void searchServer();
   };
 
-  // Above the reading pane's top-right corner, at the end of the search row.
+  const [agendaShown, setAgendaShown] = useState(agendaRemembered);
+  const toggleAgenda = () =>
+    setAgendaShown((shown) => {
+      try {
+        localStorage.setItem(AGENDA_KEY, shown ? '0' : '1');
+      } catch {
+        // Not remembered; fine.
+      }
+      return !shown;
+    });
+
+  // Above the reading pane's top-right corner, at the end of the search row, with the agenda toggle.
   const newEmailButton = (
     <div className="view-search-end">
+      <button
+        type="button"
+        className="btn btn-ghost btn-icon agenda-toggle"
+        onClick={toggleAgenda}
+        aria-pressed={agendaShown}
+        title={agendaShown ? 'Hide agenda' : 'Show agenda'}
+        aria-label={agendaShown ? 'Hide agenda' : 'Show agenda'}
+      >
+        {agendaShown ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
+      </button>
       <button type="button" className="btn btn-primary new-email" onClick={() => void newMessage()} title={`New email (${keyLabel('Mod+N')})`}>
         <SquarePen size={15} />
         New email
@@ -385,41 +415,38 @@ export function MailView() {
     </div>
   );
 
-  if (searchActive) {
-    return (
-      <div className="mail-view">
-        <div className="mail-center search-mode">
-          <SearchHeader state={search} onChange={setSearch} onClose={closeSearch} scopeLabel={scopeLabel} resultCount={result && !searchPending ? result.total : null} onSubmit={submitSearch} inputRef={searchInput} trailing={newEmailButton} />
-          {panes}
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="mail-view">
-      <div className="mail-center">
-        <div className="view-search">
-          <button type="button" className="search-trigger" onClick={() => setSearchActive(true)}>
-            <Search size={15} />
-            <span className="label">Search mail</span>
-            <span className="kbd-hint">{keyLabel('Mod+E')}</span>
-          </button>
-          {/* The quick filters are always there; picking one opens search with it on. */}
-          <div className="facets" role="group" aria-label="Filters">
-            <button type="button" className="chip" aria-pressed={false} onClick={() => openSearchWith({ hasAttachment: true })}>
-              Has attachment
+      <div className={`mail-center${searchActive ? ' search-mode' : ''}`}>
+        {searchActive ? (
+          <SearchHeader state={search} onChange={setSearch} onClose={closeSearch} scopeLabel={scopeLabel} resultCount={result && !searchPending ? result.total : null} onSubmit={submitSearch} inputRef={searchInput} trailing={newEmailButton} />
+        ) : (
+          <div className="view-search">
+            <button type="button" className="search-trigger" onClick={() => setSearchActive(true)}>
+              <Search size={15} />
+              <span className="label">Search mail</span>
+              <span className="kbd-hint">{keyLabel('Mod+E')}</span>
             </button>
-            <button type="button" className="chip" aria-pressed={false} onClick={() => openSearchWith({ unread: true })}>
-              Unread
-            </button>
+            {/* The quick filters are always there; picking one opens search with it on. */}
+            <div className="facets" role="group" aria-label="Filters">
+              <button type="button" className="chip" aria-pressed={false} onClick={() => openSearchWith({ hasAttachment: true })}>
+                Has attachment
+              </button>
+              <button type="button" className="chip" aria-pressed={false} onClick={() => openSearchWith({ unread: true })}>
+                Unread
+              </button>
+            </div>
+            {newEmailButton}
           </div>
-          {newEmailButton}
-        </div>
+        )}
         {panes}
       </div>
-      <Resizer variable="--agenda-w" pane="after" label="Resize agenda" className="agenda-resizer" />
-      <Agenda />
+      {agendaShown && (
+        <>
+          <Resizer variable="--agenda-w" pane="after" label="Resize agenda" className="agenda-resizer" />
+          <Agenda />
+        </>
+      )}
     </div>
   );
 }

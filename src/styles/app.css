@@ -371,6 +371,16 @@ h3 {
   height: 36px;
 }
 
+.view-search-end {
+  gap: 4px;
+}
+
+.agenda-toggle {
+  width: 36px;
+  height: 36px;
+  color: var(--text-muted);
+}
+
 /* Calendar and People: the search row above, the card below. */
 .view-body {
   flex: 1;
@@ -4388,7 +4398,8 @@ h3 {
 
 @media (max-width: 1279px) {
   .agenda,
-  .agenda-resizer {
+  .agenda-resizer,
+  .agenda-toggle {
     display: none;
   }
 }
