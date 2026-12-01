@@ -86,6 +86,25 @@ function ContactCard({ result, onEmail }: { result: SearchResult; onEmail: (emai
   );
 }
 
+/**
+ * Unread filter: put back messages opened from the results that are only missing because they've
+ * now been read, like the Unread tab does. Ones since moved or deleted are dropped.
+ */
+async function keepOpened(r: SearchResult, kept: Map<string, MessageSummary>): Promise<SearchResult> {
+  const missing = [...kept.keys()].filter((id) => !r.messages.some((m) => m.id === id));
+  if (missing.length === 0) return r;
+  const back = await Promise.all(missing.map((id) => api.getMessage(id).catch(() => null)));
+  const readAgain: MessageSummary[] = [];
+  back.forEach((m, i) => {
+    const was = kept.get(missing[i])!;
+    if (m && m.folderId === was.folderId) readAgain.push({ ...was, isRead: m.isRead, isFlagged: m.isFlagged });
+    else kept.delete(missing[i]);
+  });
+  if (readAgain.length === 0) return r;
+  const messages = [...r.messages, ...readAgain].sort((a, b) => (a.receivedAt < b.receivedAt ? 1 : a.receivedAt > b.receivedAt ? -1 : 0));
+  return { ...r, messages, total: r.total + readAgain.length };
+}
+
 export function MailView() {
   const app = useApp();
   const { scope, mailVersion, searchActive, setSearchActive, accountById } = app;
@@ -103,6 +122,8 @@ export function MailView() {
   // Unread view: messages opened here stay in the list, now read, until you leave the view,
   // so the one you're reading doesn't vanish from under you.
   const keptInUnread = useRef<Map<string, MessageSummary>>(new Map());
+  // The same for the Unread filter: opened messages stay in the results until the query changes.
+  const keptInUnreadFilter = useRef<Map<string, MessageSummary>>(new Map());
   // How many of the listed messages are kept ones, not from the server's page (paging skips them).
   const extra = useRef(0);
   const keptFor = useRef(scopeKey(scope));
@@ -208,6 +229,8 @@ export function MailView() {
     if (serverResultFor.current === search) return;
     // Same query, new mail (a draft saving, a sync): refresh in place.
     const refresh = resultFor.current === search;
+    if (!refresh) keptInUnreadFilter.current = new Map();
+    const kept = keptInUnreadFilter.current;
     let cancelled = false;
     let started = false;
     if (!refresh) setSearchPending(true);
@@ -217,6 +240,7 @@ export function MailView() {
       clearTimeout(t);
       api
         .search({ ...search.query, scope })
+        .then((r) => (search.query.unread ? keepOpened(r, kept) : r))
         .then(
           (r) => {
             if (cancelled) return;
@@ -257,6 +281,7 @@ export function MailView() {
 
   const select = (m: MessageSummary) => {
     if (scope.tab === 'unread' && !m.isDraft) keptInUnread.current.set(m.id, m);
+    if (filtering && search.query.unread && !m.isDraft) keptInUnreadFilter.current.set(m.id, m);
     setSelection({ kind: m.isDraft ? 'draft' : 'message', id: m.id });
   };
 
