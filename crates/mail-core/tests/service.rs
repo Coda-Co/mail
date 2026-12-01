@@ -288,8 +288,10 @@ fn agenda_and_calendar() {
             location: "Teams".into(),
             body_html: String::new(),
             attendees: vec![Address::new("Tom", "tom@coda.example")],
+            optional_attendees: vec![],
             is_online_meeting: true,
             reminder_minutes: None,
+            send_updates: SendUpdates::All,
         })
         .unwrap();
     assert_eq!(created.my_response, ResponseStatus::Organizer);
@@ -307,10 +309,84 @@ fn agenda_and_calendar() {
         location: String::new(),
         body_html: String::new(),
         attendees: vec![],
+        optional_attendees: vec![],
         is_online_meeting: false,
         reminder_minutes: None,
+        send_updates: SendUpdates::All,
     });
     assert!(bad.is_err());
+}
+
+/// The event as it stands, as the event form sends it back.
+fn input_for(e: &CalendarEvent, kind: AttendeeType) -> Vec<Address> {
+    e.attendees.iter().filter(|a| a.kind == kind && a.response != ResponseStatus::Organizer).map(|a| a.address.clone()).collect()
+}
+
+fn unchanged(e: &CalendarEvent, send_updates: SendUpdates) -> EventInput {
+    EventInput {
+        account_id: e.account_id.clone(),
+        calendar_id: None,
+        subject: e.subject.clone(),
+        start: e.start.clone(),
+        end: e.end.clone(),
+        is_all_day: e.is_all_day,
+        location: e.location.clone(),
+        body_html: e.body_html.clone(),
+        attendees: input_for(e, AttendeeType::Required),
+        optional_attendees: input_for(e, AttendeeType::Optional),
+        is_online_meeting: e.is_online_meeting,
+        reminder_minutes: e.reminder_minutes,
+        send_updates,
+    }
+}
+
+fn last_update(svc: &MailService, acc: &str) -> serde_json::Value {
+    svc.with_account(acc, |db| Ok(db.all_ops()?.into_iter().rev().find(|o| o.kind == "updateEvent").unwrap().payload)).unwrap()
+}
+
+#[test]
+fn optional_attendees_and_updates_only_to_people_added_or_removed() {
+    let (svc, ids) = setup();
+    let now = Local.with_ymd_and_hms(2026, 11, 23, 9, 50, 0).unwrap();
+    let id = days_event(&svc, now, "Client workshop prep");
+    let ev = svc.get_event(&id).unwrap();
+
+    // Add Elena as optional, updating only her: Tom keeps his answer and hears nothing.
+    let mut input = unchanged(&ev, SendUpdates::Changed);
+    input.optional_attendees.push(Address::new("Elena Marsh", "elena@example.com"));
+    let saved = svc.update_event(&id, &input).unwrap();
+    let kinds: Vec<(&str, AttendeeType, ResponseStatus)> = saved.attendees.iter().map(|a| (a.address.email.as_str(), a.kind, a.response)).collect();
+    assert_eq!(kinds, vec![("tom@coda.example", AttendeeType::Required, ResponseStatus::Accepted), ("elena@example.com", AttendeeType::Optional, ResponseStatus::None)]);
+    assert_eq!(last_update(&svc, &ids.coda)["attendeesOnly"], true);
+
+    // Making Tom optional is also just an attendee change.
+    let mut input = unchanged(&saved, SendUpdates::Changed);
+    let tom = input.attendees.remove(0);
+    input.optional_attendees.push(tom);
+    let saved = svc.update_event(&id, &input).unwrap();
+    assert!(saved.attendees.iter().all(|a| a.kind == AttendeeType::Optional));
+    assert_eq!(last_update(&svc, &ids.coda)["attendeesOnly"], true);
+
+    // A new time goes to everyone, whatever was asked.
+    let mut input = unchanged(&saved, SendUpdates::Changed);
+    input.optional_attendees.pop();
+    input.start = "2026-11-23T10:30:00Z".into();
+    svc.update_event(&id, &input).unwrap();
+    assert!(last_update(&svc, &ids.coda).get("attendeesOnly").is_none());
+
+    // So does an attendee change when everyone was asked for.
+    let saved = svc.get_event(&id).unwrap();
+    let mut input = unchanged(&saved, SendUpdates::All);
+    input.attendees.push(Address::new("Sarah", "sarah@example.com"));
+    svc.update_event(&id, &input).unwrap();
+    assert!(last_update(&svc, &ids.coda).get("attendeesOnly").is_none());
+
+    // Someone in both lists is required.
+    let saved = svc.get_event(&id).unwrap();
+    let mut input = unchanged(&saved, SendUpdates::Changed);
+    input.optional_attendees.push(Address::new("Sarah", "SARAH@example.com"));
+    let saved = svc.update_event(&id, &input).unwrap();
+    assert_eq!(saved.attendees.iter().filter(|a| a.address.email.eq_ignore_ascii_case("sarah@example.com")).map(|a| a.kind).collect::<Vec<_>>(), vec![AttendeeType::Required]);
 }
 
 fn days_event(svc: &MailService, now: chrono::DateTime<Local>, subject: &str) -> String {

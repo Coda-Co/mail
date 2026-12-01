@@ -372,11 +372,15 @@ function eventFromInput(input: EventInput, existing?: CalendarEvent): CalendarEv
     location: input.location,
     bodyHtml: input.bodyHtml,
     organizer: existing?.organizer ?? me,
-    attendees: input.attendees.map((a) => ({
-      address: a,
-      type: 'required',
-      response: existing?.attendees.find((x) => x.address.email === a.email)?.response ?? 'none',
-    })),
+    attendees: [
+      ...input.attendees.map((a) => ({ address: a, type: 'required' as const })),
+      ...(input.optionalAttendees ?? [])
+        .filter((o) => !input.attendees.some((a) => a.email.toLowerCase() === o.email.toLowerCase()))
+        .map((a) => ({ address: a, type: 'optional' as const })),
+    ].map(({ address, type }) => {
+      const was = existing?.attendees.find((x) => x.address.email.toLowerCase() === address.email.toLowerCase());
+      return { address, type: was?.type === 'resource' ? was.type : type, response: was?.response ?? 'none' };
+    }),
     myResponse: existing?.myResponse ?? 'organizer',
     isOnlineMeeting: input.isOnlineMeeting,
     onlineMeetingUrl: input.isOnlineMeeting ? (existing?.onlineMeetingUrl ?? 'https://teams.example/meet/new') : undefined,
@@ -1051,7 +1055,9 @@ export const demoApi: MailApi = {
   },
 
   async popOut(kind, id) {
-    if (kind === 'draft') {
+    if (kind === 'event') {
+      if (hasWindow) window.open(`${location.pathname}${location.search}#/event/${id}`, `event-${id}`, 'width=640,height=760');
+    } else if (kind === 'draft') {
       const d = getDraftState(id);
       d.poppedOut = true;
       save();

@@ -16,7 +16,13 @@ pub enum Op {
     DeleteServerDraft { server_id: String },
     Send { draft_id: String },
     CreateEvent { event_id: String },
-    UpdateEvent { event_id: String },
+    UpdateEvent {
+        event_id: String,
+        /// Send only the attendee list, so Exchange invites the people added and cancels
+        /// for the people removed without sending everyone else an update.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        attendees_only: bool,
+    },
     RespondEvent {
         event_id: String,
         response: EventResponse,
@@ -67,5 +73,13 @@ mod tests {
     fn responses_queued_before_send_response_existed_still_send() {
         let op: Op = serde_json::from_str(r#"{"op":"respondEvent","eventId":"E1","response":"accepted"}"#).unwrap();
         assert_eq!(op, Op::RespondEvent { event_id: "E1".into(), response: EventResponse::Accepted, send_response: true, comment: None });
+    }
+
+    #[test]
+    fn event_updates_queued_before_attendees_only_existed_update_everything() {
+        let op: Op = serde_json::from_str(r#"{"op":"updateEvent","eventId":"E1"}"#).unwrap();
+        assert_eq!(op, Op::UpdateEvent { event_id: "E1".into(), attendees_only: false });
+        let v = serde_json::to_value(Op::UpdateEvent { event_id: "E1".into(), attendees_only: false }).unwrap();
+        assert_eq!(v, serde_json::json!({"op": "updateEvent", "eventId": "E1"}));
     }
 }

@@ -607,11 +607,14 @@ fn window_label(prefix: &str, id: &str) -> String {
 pub enum PopKind {
     Message,
     Draft,
+    /// A new or edited event. The id is a key the page left in localStorage with the form's contents.
+    Event,
 }
 
-/// Open a message or draft in its own window.
+/// Open a message, draft or event form in its own window.
 #[tauri::command]
 pub async fn pop_out(app: AppHandle, s: State<'_, AppState>, kind: PopKind, id: String) -> R<()> {
+    let (mut width, mut height) = (960.0, 720.0);
     let (label, route, title) = match kind {
         PopKind::Draft => {
             let d = s.svc.set_popped_out(&id, true)?;
@@ -621,6 +624,10 @@ pub async fn pop_out(app: AppHandle, s: State<'_, AppState>, kind: PopKind, id: 
             let m = s.svc.get_message(&id)?;
             (window_label("message", &id), format!("index.html#/message/{}", urlencode(&id)), m.summary.subject)
         }
+        PopKind::Event => {
+            (width, height) = (640.0, 760.0);
+            (window_label("event", &id), format!("index.html#/event/{}", urlencode(&id)), "Event".to_string())
+        }
     };
     if let Some(w) = app.get_webview_window(&label) {
         let _ = w.set_focus();
@@ -628,7 +635,7 @@ pub async fn pop_out(app: AppHandle, s: State<'_, AppState>, kind: PopKind, id: 
     }
     let w = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(route.into()))
         .title(title)
-        .inner_size(960.0, 720.0)
+        .inner_size(width, height)
         .min_inner_size(560.0, 420.0)
         // Let files dragged from Explorer or Finder reach the page as HTML drop events
         // (the native handler swallows them on Windows), like the main window.

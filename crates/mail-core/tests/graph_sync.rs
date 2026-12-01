@@ -665,3 +665,68 @@ async fn responses_can_skip_telling_the_organiser() {
     let mut report = Default::default();
     Syncer::new(&svc, &g, acc.clone()).replay_ops(&mut report).await.unwrap();
 }
+
+#[tokio::test]
+async fn updates_can_go_only_to_people_added_or_removed() {
+    let (server, svc, acc, _) = setup().await;
+    let g = client(&server, Duration::from_secs(5));
+    Syncer::new(&svc, &g, acc.clone()).run().await.unwrap();
+    let cal = svc.list_calendars().unwrap().into_iter().find(|c| c.account_id == acc.id).unwrap();
+    let me = Address::new("Miles Rowland", "miles@coda.example");
+    let tom = Address::new("Tom", "tom@coda.example");
+    svc.with_account(&acc.id, |db| {
+        db.upsert_event(&mail_core::db::account::EventRecord {
+            id: "MINE".into(),
+            calendar_id: cal.id.split_once(':').unwrap().1.into(),
+            subject: "Planning".into(),
+            start: "2027-01-05T10:00:00Z".into(),
+            end: "2027-01-05T11:00:00Z".into(),
+            is_all_day: false,
+            location: "Teams".into(),
+            body_html: "<p>Agenda</p>".into(),
+            organizer: me,
+            attendees: vec![Attendee { address: tom.clone(), kind: AttendeeType::Required, response: ResponseStatus::Accepted }],
+            my_response: ResponseStatus::Organizer,
+            is_online_meeting: true,
+            online_meeting_url: None,
+            reminder_minutes: Some(15),
+            is_cancelled: false,
+            local_only: false,
+        })
+    })
+    .unwrap();
+    let id = format!("{}:MINE", acc.id);
+    let ev = svc.get_event(&id).unwrap();
+    // Only the attendee list goes, so Exchange tells only Elena.
+    Mock::given(method("PATCH"))
+        .and(path("/me/events/MINE"))
+        .and(body_json(json!({"attendees": [
+            {"emailAddress": {"name": "Tom", "address": "tom@coda.example"}, "type": "required"},
+            {"emailAddress": {"name": "Elena", "address": "elena@example.com"}, "type": "optional"},
+        ]})))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+        .expect(1)
+        .mount(&server)
+        .await;
+    svc.update_event(
+        &id,
+        &EventInput {
+            account_id: acc.id.clone(),
+            calendar_id: None,
+            subject: ev.subject.clone(),
+            start: ev.start.clone(),
+            end: ev.end.clone(),
+            is_all_day: false,
+            location: ev.location.clone(),
+            body_html: ev.body_html.clone(),
+            attendees: vec![tom],
+            optional_attendees: vec![Address::new("Elena", "elena@example.com")],
+            is_online_meeting: true,
+            reminder_minutes: Some(15),
+            send_updates: SendUpdates::Changed,
+        },
+    )
+    .unwrap();
+    let mut report = Default::default();
+    Syncer::new(&svc, &g, acc.clone()).replay_ops(&mut report).await.unwrap();
+}

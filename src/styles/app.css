@@ -851,6 +851,27 @@ h3 {
   font-size: inherit;
 }
 
+.form-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.form-label-row .link-button {
+  font-size: var(--fs-meta);
+}
+
+.send-updates {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.event-popout .modal-body {
+  flex: 1;
+}
+
 .link-button:hover {
   color: var(--accent-hover);
   text-decoration: underline;

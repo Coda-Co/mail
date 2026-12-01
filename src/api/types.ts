@@ -259,9 +259,18 @@ export interface EventInput {
   isAllDay: boolean;
   location: string;
   bodyHtml: string;
+  /** Required attendees. */
   attendees: Address[];
+  /** Optional attendees. Someone in both lists is required. */
+  optionalAttendees?: Address[];
   isOnlineMeeting: boolean;
   reminderMinutes?: number;
+  /**
+   * On an update, who is sent it. "changed": only people added get an invitation and only
+   * people removed a cancellation (Outlook's "Send updates only to added or deleted
+   * attendees"); used only when nothing but the attendee list changed. Defaults to "all".
+   */
+  sendUpdates?: 'all' | 'changed';
 }
 
 export interface AgendaDay {
@@ -465,7 +474,8 @@ export interface MailApi {
   setAiKey(key: string | null): Promise<boolean>;
 
   /** Open a message or draft in its own window. */
-  popOut(kind: 'message' | 'draft', id: string): Promise<void>;
+  /** An event's id is a key in localStorage holding the form's contents (see EventForm). */
+  popOut(kind: 'message' | 'draft' | 'event', id: string): Promise<void>;
   /** The calendar in a window of its own (Ctrl+click Calendar in the rail). */
   openCalendarWindow(): Promise<void>;
   /** Bring the main window forward at a route (`#/mail`, `#/web/<id>`…). */
