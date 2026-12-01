@@ -98,90 +98,92 @@ export function PeopleView() {
   return (
     <div className={`people-view${selectedEmail ? ' has-selection' : ''}`}>
       <TopSearch value={q} onChange={setQ} placeholder="Search people" />
-      <section className="people-list" aria-label="People">
-        <div className="message-rows">
-          {people === null && <div className="list-empty">Loading…</div>}
-          {people?.length === 0 && <div className="list-empty">{q ? 'No one matches' : 'People appear here as mail syncs'}</div>}
-          {people?.map((p) => (
-            <button key={p.email} type="button" className={`person-row${p.email === selectedEmail ? ' selected' : ''}`} onClick={() => select(p.email)}>
-              <Avatar name={p.name} small />
-              <span className="info">
-                <span className="name">{p.name}</span>
-                <span className="email">{p.email}</span>
-              </span>
-              <span className="squares">
-                {p.accountIds.map((id) => (
-                  <span key={id} className="acc-dot" style={{ background: app.accountById(id)?.color }} title={app.accountById(id)?.displayName} />
-                ))}
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
-      <section className="person-detail" aria-label="Person">
-        {person ? (
-          <>
-            <button type="button" className="btn btn-ghost back-button" style={{ alignSelf: 'flex-start' }} onClick={() => select(null)}>
-              <ArrowLeft size={15} /> People
-            </button>
-            <div className="head">
-              <Avatar name={person.name} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <h2>{person.name}</h2>
-                <div className="meta">
-                  {person.email} · {plural(inAccount?.messageCount ?? person.messageCount, 'message')} · last {listTime(inAccount?.lastContactAt ?? person.lastContactAt)}
-                </div>
-              </div>
-              <button type="button" className="btn btn-primary" onClick={() => email(person)}>
-                Email
+      <div className="view-body">
+        <section className="people-list" aria-label="People">
+          <div className="message-rows">
+            {people === null && <div className="list-empty">Loading…</div>}
+            {people?.length === 0 && <div className="list-empty">{q ? 'No one matches' : 'People appear here as mail syncs'}</div>}
+            {people?.map((p) => (
+              <button key={p.email} type="button" className={`person-row${p.email === selectedEmail ? ' selected' : ''}`} onClick={() => select(p.email)}>
+                <Avatar name={p.name} small />
+                <span className="info">
+                  <span className="name">{p.name}</span>
+                  <span className="email">{p.email}</span>
+                </span>
+                <span className="squares">
+                  {p.accountIds.map((id) => (
+                    <span key={id} className="acc-dot" style={{ background: app.accountById(id)?.color }} title={app.accountById(id)?.displayName} />
+                  ))}
+                </span>
               </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(person.email).catch(() => {});
-                  toast(`Copied ${person.email}`);
-                }}
-              >
-                Copy address
-              </button>
-            </div>
-            <div className="section-title">Recent mail</div>
-            <div className="message-rows">
-              {recent === null && (
-                <div className="list-empty">
-                  <span className="list-searching" role="status">
-                    <LoaderCircle size={16} className="spin" aria-hidden />
-                    Loading recent mail…
-                  </span>
-                </div>
-              )}
-              {recent?.slice(0, limit).map((m) => (
-                <MessageRow key={m.id} m={m} selected={false} onSelect={() => api.popOut('message', m.id)} />
-              ))}
-              {recent && recent.length > limit && (
-                <button type="button" className="agenda-more person-more" onClick={() => setLimit((n) => n + MORE)}>
-                  Show more
-                </button>
-              )}
-              {recentFailed && (
-                <div className="list-empty">
-                  Couldn’t load mail with {person.name || person.email}.{' '}
-                  <button type="button" className="link-button" onClick={() => setRetry((n) => n + 1)}>
-                    Try again
-                  </button>
-                </div>
-              )}
-              {!recentFailed && recent?.length === 0 && <div className="list-empty">No mail with {person.name || person.email} yet</div>}
-            </div>
-          </>
-        ) : (
-          <div className="empty-state">
-            <span className="title">People you write to</span>
-            <span className="body">Built from the people in your mail across all accounts, ranked by how recently and often you correspond. Nothing to maintain.</span>
+            ))}
           </div>
-        )}
-      </section>
+        </section>
+        <section className="person-detail" aria-label="Person">
+          {person ? (
+            <>
+              <button type="button" className="btn btn-ghost back-button" style={{ alignSelf: 'flex-start' }} onClick={() => select(null)}>
+                <ArrowLeft size={15} /> People
+              </button>
+              <div className="head">
+                <Avatar name={person.name} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <h2>{person.name}</h2>
+                  <div className="meta">
+                    {person.email} · {plural(inAccount?.messageCount ?? person.messageCount, 'message')} · last {listTime(inAccount?.lastContactAt ?? person.lastContactAt)}
+                  </div>
+                </div>
+                <button type="button" className="btn btn-primary" onClick={() => email(person)}>
+                  Email
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(person.email).catch(() => {});
+                    toast(`Copied ${person.email}`);
+                  }}
+                >
+                  Copy address
+                </button>
+              </div>
+              <div className="section-title">Recent mail</div>
+              <div className="message-rows">
+                {recent === null && (
+                  <div className="list-empty">
+                    <span className="list-searching" role="status">
+                      <LoaderCircle size={16} className="spin" aria-hidden />
+                      Loading recent mail…
+                    </span>
+                  </div>
+                )}
+                {recent?.slice(0, limit).map((m) => (
+                  <MessageRow key={m.id} m={m} selected={false} onSelect={() => api.popOut('message', m.id)} />
+                ))}
+                {recent && recent.length > limit && (
+                  <button type="button" className="agenda-more person-more" onClick={() => setLimit((n) => n + MORE)}>
+                    Show more
+                  </button>
+                )}
+                {recentFailed && (
+                  <div className="list-empty">
+                    Couldn’t load mail with {person.name || person.email}.{' '}
+                    <button type="button" className="link-button" onClick={() => setRetry((n) => n + 1)}>
+                      Try again
+                    </button>
+                  </div>
+                )}
+                {!recentFailed && recent?.length === 0 && <div className="list-empty">No mail with {person.name || person.email} yet</div>}
+              </div>
+            </>
+          ) : (
+            <div className="empty-state">
+              <span className="title">People you write to</span>
+              <span className="body">Built from the people in your mail across all accounts, ranked by how recently and often you correspond. Nothing to maintain.</span>
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

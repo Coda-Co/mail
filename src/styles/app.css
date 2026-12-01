@@ -84,7 +84,7 @@
   --calendar-max-w: 1320px;
   /* Space left of the message list card, and above it (matches the reading column's top padding). */
   --list-gutter: 32px;
-  --list-top: 24px;
+  --list-top: 16px;
   --agenda-w: 264px;
   --hour-h: 56px;
 
@@ -305,20 +305,12 @@ h3 {
   /* The line under the bar is drawn inside it, so the open mailbox tab can sit over it and
      run straight into the canvas below, like a browser tab. */
   box-shadow: inset 0 -1px 0 var(--border);
-  /* A shade darker than the canvas beneath it; search sits on it as a white field. */
+  /* A shade darker than the canvas beneath it, so the open tab reads as part of the page. */
   background: var(--topbar);
 }
 
-.topbar .search-trigger,
-.topbar .search-scope,
-.topbar .search-box,
-.topbar .search-box.quiet,
-.topbar .search-box.quiet:focus-within {
-  background: var(--message-card);
-}
-
-.topbar .search-scope:hover {
-  background: var(--row-hover);
+.topbar-fill {
+  flex: 1;
 }
 
 :root {
@@ -326,25 +318,60 @@ h3 {
   --search-scope-w: 148px;
 }
 
-/* Offset by the field picker's width, so opening search grows the box leftwards
-   (picker first, like Outlook) while the text field stays where it was. */
-/* Search sits on the right of the bar in every view, beside sync and New email. Its field
-   picker (From, Everything…) opens out to its left, into the free space. */
-.topbar-search {
-  flex: 0 6 480px;
-  /* Shrinks before the mailbox tabs do. */
-  min-width: 220px;
-  margin-left: auto;
+/* ---------- View search: on the canvas, at the top of each view, filters beside it ---------- */
+
+.view-search {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  padding-top: 20px;
+}
+
+/* Lined up with the cards beneath: Mail centres its panes with padding of its own. */
+.mail-center > .view-search {
+  padding-left: max(var(--list-gutter), (100% - var(--list-w) - var(--reading-max-w)) / 2);
+  padding-right: max(var(--list-gutter), (100% - var(--list-w) - var(--reading-max-w)) / 2);
+}
+
+.view-search > .search-trigger,
+.view-search > .search-box,
+.view-search > .search-row {
+  flex: 0 1 480px;
+  min-width: 240px;
+}
+
+/* White fields on the canvas, like the cards. */
+.view-search .search-trigger,
+.view-search .search-scope,
+.view-search .search-box,
+.view-search .search-box.quiet,
+.view-search .search-box.quiet:focus-within {
+  height: 36px;
+  box-sizing: border-box;
+  background: var(--message-card);
+}
+
+.view-search .search-scope:hover {
+  background: var(--row-hover);
+}
+
+.view-search .facets {
+  flex: 1 1 auto;
+}
+
+/* Calendar and People: the search row above, the card below. */
+.view-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
 }
 
 .search-row {
   display: flex;
   align-items: stretch;
   min-width: 0;
-}
-
-.topbar .search-row {
-  margin-left: calc(-1 * var(--search-scope-w));
 }
 
 .search-scope {
@@ -568,11 +595,6 @@ h3 {
   background: color-mix(in srgb, var(--reading-canvas) 55%, transparent);
 }
 
-/* While searching, leave room for the field picker, which opens out to the left of the search box. */
-.topbar:has(.search-scope) .mailbox-tabs {
-  margin-right: var(--search-scope-w);
-}
-
 /* More tabs than fit: they scroll sideways and fade out at the right edge. */
 .mailbox-tabs.overflowing {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
@@ -720,10 +742,6 @@ h3 {
   .spin {
     animation: none;
   }
-}
-
-.topbar .search-box {
-  height: 36px;
 }
 
 /* Always-there search box (People, Calendar): quiet until focused. */
@@ -2635,6 +2653,12 @@ h3 {
   padding: 8px 24px 24px;
 }
 
+.event-results .results-count {
+  margin: 8px 10px 0;
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+
 .event-results .section-title {
   margin: 16px 10px 6px;
   font-size: var(--fs-small);
@@ -2755,14 +2779,6 @@ h3 {
 }
 
 /* ---------- Search ---------- */
-
-.search-header {
-  padding: 12px 20px;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
 
 .search-box {
   display: flex;
@@ -3497,6 +3513,7 @@ h3 {
   flex: 1;
   min-width: 0;
   display: flex;
+  flex-direction: column;
   height: 100%;
 }
 
@@ -4162,6 +4179,7 @@ h3 {
   flex: 1;
   min-width: 0;
   display: flex;
+  flex-direction: column;
   height: 100%;
 }
 
@@ -4395,6 +4413,12 @@ h3 {
 
   .search-trigger .kbd-hint {
     display: none;
+  }
+
+  .view-search,
+  .mail-center > .view-search {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
   }
 
   :root {

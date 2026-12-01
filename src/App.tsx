@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { WifiOff } from 'lucide-react';
 import { AppProvider, isCalendarWindow, parseHash, useApp } from './state/app';
 import { ToastProvider } from './components/ui';
 import { Rail } from './components/Rail';
-import { SearchSlot, TopBar } from './components/TopBar';
+import { TopBar } from './components/TopBar';
 import { SyncIndicator } from './components/SyncIndicator';
 import { MailView } from './views/MailView';
 import { CalendarView } from './views/CalendarView';
@@ -47,7 +47,6 @@ function useWebAccountShortcuts() {
 
 function Shell() {
   const app = useApp();
-  const [searchSlot, setSearchSlot] = useState<HTMLDivElement | null>(null);
   useGlobalShortcuts();
   useWebAccountShortcuts();
   useCommand('goCalendar', () => app.navigate({ view: 'calendar' }));
@@ -73,21 +72,19 @@ function Shell() {
     <div className="app">
       <Rail />
       <main className="app-main">
-        <TopBar slotRef={setSearchSlot} />
+        <TopBar />
         {!app.sync.online && (
           <div className="banner" style={{ background: 'var(--panel-muted)', borderColor: 'var(--border)' }}>
             <WifiOff size={15} />
             Offline. Mail and calendar still work; changes and sends will go when you reconnect.
           </div>
         )}
-        <SearchSlot.Provider value={searchSlot}>
-          <div className="app-body">
-            {route.view === 'mail' && <MailView />}
-            {route.view === 'calendar' && <CalendarView />}
-            {route.view === 'people' && <PeopleView />}
-            {route.view === 'web' && route.param && <WebAccountView key={route.param} accountId={route.param} />}
-          </div>
-        </SearchSlot.Provider>
+        <div className="app-body">
+          {route.view === 'mail' && <MailView />}
+          {route.view === 'calendar' && <CalendarView />}
+          {route.view === 'people' && <PeopleView />}
+          {route.view === 'web' && route.param && <WebAccountView key={route.param} accountId={route.param} />}
+        </div>
       </main>
       {app.settingsTab && <SettingsModal />}
     </div>
@@ -97,7 +94,6 @@ function Shell() {
 /** The calendar in a window of its own (#/calendar-window): the calendar view under a slim top bar. */
 function CalendarWindow() {
   const app = useApp();
-  const [searchSlot, setSearchSlot] = useState<HTMLDivElement | null>(null);
   useGlobalShortcuts();
   useEffect(() => {
     document.title = 'Calendar';
@@ -110,15 +106,12 @@ function CalendarWindow() {
     <div className="app">
       <main className="app-main">
         <header className="topbar">
-          <div className="topbar-search" ref={setSearchSlot} />
-          <span className="spacer" />
+          <span className="topbar-fill" />
           <SyncIndicator />
         </header>
-        <SearchSlot.Provider value={searchSlot}>
-          <div className="app-body">
-            <CalendarView />
-          </div>
-        </SearchSlot.Provider>
+        <div className="app-body">
+          <CalendarView />
+        </div>
       </main>
       {app.settingsTab && <SettingsModal />}
     </div>

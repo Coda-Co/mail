@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { ChevronDown, Search, X } from 'lucide-react';
 import { api } from '../api';
 import type { DateFilter, Person, SearchField, SearchQuery } from '../api/types';
 import { useApp } from '../state/app';
 import { Menu, Popover, type Anchor } from './ui';
 import { plural } from '../lib/text';
-import { useSearchSlot } from './TopBar';
 
 const DATE_LABELS: Record<DateFilter, string> = { any: 'any time', week: 'past week', month: 'past month', year: 'past year' };
 
@@ -100,7 +98,6 @@ export function SearchHeader({
   const set = (patch: Partial<SearchQuery>, names?: Partial<SearchState>) => onChange({ ...state, ...names, query: { ...q, ...patch } });
   const local = useRef<HTMLInputElement>(null);
   const ref = inputRef ?? local;
-  const slot = useSearchSlot();
 
   useEffect(() => {
     ref.current?.focus();
@@ -109,8 +106,7 @@ export function SearchHeader({
   const chip = (active: boolean) => `chip${active ? ' active' : ''}`;
   const toggle = (kind: NonNullable<typeof open>['kind']) => (e: React.MouseEvent<HTMLButtonElement>) => setOpen(open?.kind === kind ? null : { kind, anchor: e.currentTarget });
 
-  // Like Outlook: what to search (From, Subject…) sits outside the box, to its left. In the
-  // top bar the search is offset by the same width, so the text box doesn't move when search opens.
+  // Like Outlook: what to search (From, Subject…) sits outside the box, to its left.
   const box = (
     <div className="search-row">
       <button type="button" className="search-scope" title={`Search in: ${FIELD_LABELS[field]}`} aria-label={`Search in: ${FIELD_LABELS[field]}`} aria-haspopup="menu" onClick={toggle('field')}>
@@ -140,8 +136,8 @@ export function SearchHeader({
   );
 
   return (
-    <div className="search-header">
-      {slot ? createPortal(box, slot) : box}
+    <div className="view-search search-header">
+      {box}
       <div className="facets" role="group" aria-label="Filters">
         {q.from ? (
           <button type="button" className={chip(true)} onClick={() => set({ from: undefined }, { fromName: undefined })}>

@@ -1,4 +1,5 @@
-import { LoaderCircle } from 'lucide-react';
+import { LoaderCircle, Search } from 'lucide-react';
+import { keyLabel } from '../lib/platform';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import type { Folder, MessageSummary, ViewScope, SearchField, SearchResult } from '../api/types';
@@ -382,7 +383,16 @@ export function MailView() {
 
   return (
     <div className="mail-view">
-      <div className="mail-center">{panes}</div>
+      <div className="mail-center">
+        <div className="view-search">
+          <button type="button" className="search-trigger" onClick={() => setSearchActive(true)}>
+            <Search size={15} />
+            <span className="label">Search mail</span>
+            <span className="kbd-hint">{keyLabel('Mod+E')}</span>
+          </button>
+        </div>
+        {panes}
+      </div>
       <Resizer variable="--agenda-w" pane="after" label="Resize agenda" className="agenda-resizer" />
       <Agenda />
     </div>

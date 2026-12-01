@@ -412,24 +412,21 @@ function dateBounds(d: EventDate): { after?: string; before?: string } {
   }
 }
 
-/** Events matching the top bar's search: upcoming soonest first, then past, latest first. */
+/** Events matching the view's search: upcoming soonest first, then past, latest first. */
 function EventResults({
   text,
   field,
   date,
-  onDate,
   onOpen,
 }: {
   text: string;
   field: EventField;
   date: EventDate;
-  onDate: (d: EventDate) => void;
   onOpen: (e: CalendarEvent) => void;
 }) {
   const app = useApp();
   const key = JSON.stringify([text, field, date]);
   const [found, setFound] = useState<{ key: string; events: CalendarEvent[]; error?: string } | null>(null);
-  const [menu, setMenu] = useState<HTMLElement | null>(null);
   useEffect(() => {
     let cancelled = false;
     const t = setTimeout(() => {
@@ -468,20 +465,7 @@ function EventResults({
   };
   return (
     <section className="event-results" aria-label="Matching events">
-      <div className="facets" role="group" aria-label="Filters">
-        <button type="button" className={`chip${date !== 'any' ? ' active' : ''}`} aria-haspopup="menu" onClick={(e) => setMenu(menu ? null : e.currentTarget)}>
-          Date: {EVENT_DATES[date].toLowerCase()} ▾
-        </button>
-        <span className="spacer" />
-        {!pending && !found.error && <span className="count">{plural(events.length, 'event')}</span>}
-      </div>
-      {menu && (
-        <Menu
-          anchor={menu}
-          onClose={() => setMenu(null)}
-          items={(Object.keys(EVENT_DATES) as EventDate[]).map((d) => ({ label: EVENT_DATES[d], checked: date === d, onSelect: () => onDate(d) }))}
-        />
-      )}
+      {!pending && !found.error && <div className="results-count">{plural(events.length, 'event')}</div>}
       {pending ? (
         <div className="list-empty">
           <span className="list-searching" role="status">
@@ -526,6 +510,7 @@ export function CalendarView() {
   const [query, setQuery] = useState('');
   const [field, setField] = useState<EventField>(lastEventField);
   const [dateFilter, setDateFilter] = useState<EventDate>('any');
+  const [dateMenu, setDateMenu] = useState<HTMLElement | null>(null);
   const searching = !!query.trim() || dateFilter !== 'any';
   const pickField = (f: EventField) => {
     setField(f);
@@ -865,17 +850,6 @@ export function CalendarView() {
 
   return (
     <div className="calendar-view">
-      <CalendarSidebar
-        anchor={anchor}
-        range={days}
-        onPick={(d) => {
-          setQuery('');
-          setDateFilter('any');
-          setAnchor(d);
-        }}
-      />
-      <Resizer variable="--sidebar-w" pane="before" label="Resize calendars" className="sidebar-resizer" />
-      <div className="calendar-main">
       <TopSearch
         value={query}
         onChange={setQuery}
@@ -886,47 +860,74 @@ export function CalendarView() {
           setQuery('');
           setDateFilter('any');
         }}
-      />
-      {searching ? (
-        <EventResults
-          text={query.trim()}
-          field={field}
-          date={dateFilter}
-          onDate={setDateFilter}
-          onOpen={(e) => {
+      >
+        {searching && (
+          <div className="facets" role="group" aria-label="Filters">
+            <button type="button" className={`chip${dateFilter !== 'any' ? ' active' : ''}`} aria-haspopup="menu" onClick={(e) => setDateMenu(dateMenu ? null : e.currentTarget)}>
+              Date: {EVENT_DATES[dateFilter].toLowerCase()} ▾
+            </button>
+          </div>
+        )}
+      </TopSearch>
+      {dateMenu && (
+        <Menu
+          anchor={dateMenu}
+          onClose={() => setDateMenu(null)}
+          items={(Object.keys(EVENT_DATES) as EventDate[]).map((d) => ({ label: EVENT_DATES[d], checked: dateFilter === d, onSelect: () => setDateFilter(d) }))}
+        />
+      )}
+      <div className="view-body">
+        <CalendarSidebar
+          anchor={anchor}
+          range={days}
+          onPick={(d) => {
             setQuery('');
             setDateFilter('any');
-            setAnchor(new Date(e.start));
-            setSelectedId(e.id);
+            setAnchor(d);
           }}
         />
-      ) : (
-      <section className="week-pane" aria-label="Calendar">
-        <div className="cal-header">
-          <h1 className="view-title">{title}</h1>
-          <button type="button" className="btn" onClick={() => setAnchor(now())}>
-            Today
-          </button>
-          <button type="button" className="btn btn-icon" aria-label="Previous" onClick={() => step(-1)}>
-            ‹
-          </button>
-          <button type="button" className="btn btn-icon" aria-label="Next" onClick={() => step(1)}>
-            ›
-          </button>
-          <button type="button" className="btn btn-primary" onClick={() => setForm({})} disabled={app.graphAccounts.length === 0}>
-            New event
-          </button>
-        </div>
-        <div className="tabs" role="tablist">
-          {(['day', 'week', 'month'] as Mode[]).map((m) => (
-            <button key={m} type="button" role="tab" aria-selected={mode === m} className={`tab${mode === m ? ' selected' : ''}`} onClick={() => setMode(m)}>
-              {m === 'day' ? 'Day' : m === 'week' ? 'Work week' : 'Month'}
+        <Resizer variable="--sidebar-w" pane="before" label="Resize calendars" className="sidebar-resizer" />
+        <div className="calendar-main">
+        {searching ? (
+          <EventResults
+            text={query.trim()}
+            field={field}
+            date={dateFilter}
+            onOpen={(e) => {
+              setQuery('');
+              setDateFilter('any');
+              setAnchor(new Date(e.start));
+              setSelectedId(e.id);
+            }}
+          />
+        ) : (
+        <section className="week-pane" aria-label="Calendar">
+          <div className="cal-header">
+            <h1 className="view-title">{title}</h1>
+            <button type="button" className="btn" onClick={() => setAnchor(now())}>
+              Today
             </button>
-          ))}
-        </div>
-        {mode === 'month' ? monthGrid : timeGrid}
-      </section>
-      )}
+            <button type="button" className="btn btn-icon" aria-label="Previous" onClick={() => step(-1)}>
+              ‹
+            </button>
+            <button type="button" className="btn btn-icon" aria-label="Next" onClick={() => step(1)}>
+              ›
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => setForm({})} disabled={app.graphAccounts.length === 0}>
+              New event
+            </button>
+          </div>
+          <div className="tabs" role="tablist">
+            {(['day', 'week', 'month'] as Mode[]).map((m) => (
+              <button key={m} type="button" role="tab" aria-selected={mode === m} className={`tab${mode === m ? ' selected' : ''}`} onClick={() => setMode(m)}>
+                {m === 'day' ? 'Day' : m === 'week' ? 'Work week' : 'Month'}
+              </button>
+            ))}
+          </div>
+          {mode === 'month' ? monthGrid : timeGrid}
+        </section>
+        )}
+      </div>
       </div>
       {selected && (
         <EventModal
