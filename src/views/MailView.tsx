@@ -1,4 +1,4 @@
-import { LoaderCircle, Search } from 'lucide-react';
+import { LoaderCircle, Search, SquarePen } from 'lucide-react';
 import { keyLabel } from '../lib/platform';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
@@ -266,6 +266,11 @@ export function MailView() {
     setSearch((s) => ({ query: { text: '', field: s.query.field, scope, allFolders: false } }));
   };
 
+  const openSearchWith = (patch: Partial<SearchState['query']>) => {
+    setSearch((s) => ({ ...s, query: { ...s.query, ...patch } }));
+    setSearchActive(true);
+  };
+
   useCommand('newMessage', () => void newMessage());
   useCommand('next', () => move(1));
   useCommand('previous', () => move(-1));
@@ -315,6 +320,16 @@ export function MailView() {
     }
     if (result && !result.fromServer && result.messages.length === 0 && search.query.text.trim()) void searchServer();
   };
+
+  // Above the reading pane's top-right corner, at the end of the search row.
+  const newEmailButton = (
+    <div className="view-search-end">
+      <button type="button" className="btn btn-primary new-email" onClick={() => void newMessage()} title={`New email (${keyLabel('Mod+N')})`}>
+        <SquarePen size={15} />
+        New email
+      </button>
+    </div>
+  );
 
   const panes = (
     <div className={`mail-panes${selection ? ' has-selection' : ''}`}>
@@ -374,7 +389,7 @@ export function MailView() {
     return (
       <div className="mail-view">
         <div className="mail-center search-mode">
-          <SearchHeader state={search} onChange={setSearch} onClose={closeSearch} scopeLabel={scopeLabel} resultCount={result && !searchPending ? result.total : null} onSubmit={submitSearch} inputRef={searchInput} />
+          <SearchHeader state={search} onChange={setSearch} onClose={closeSearch} scopeLabel={scopeLabel} resultCount={result && !searchPending ? result.total : null} onSubmit={submitSearch} inputRef={searchInput} trailing={newEmailButton} />
           {panes}
         </div>
       </div>
@@ -390,6 +405,16 @@ export function MailView() {
             <span className="label">Search mail</span>
             <span className="kbd-hint">{keyLabel('Mod+E')}</span>
           </button>
+          {/* The quick filters are always there; picking one opens search with it on. */}
+          <div className="facets" role="group" aria-label="Filters">
+            <button type="button" className="chip" aria-pressed={false} onClick={() => openSearchWith({ hasAttachment: true })}>
+              Has attachment
+            </button>
+            <button type="button" className="chip" aria-pressed={false} onClick={() => openSearchWith({ unread: true })}>
+              Unread
+            </button>
+          </div>
+          {newEmailButton}
         </div>
         {panes}
       </div>

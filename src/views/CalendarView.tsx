@@ -489,7 +489,8 @@ function EventResults({
   );
 }
 
-export function CalendarView() {
+/** `trailing` sits at the right end of the search row (the calendar window's sync status). */
+export function CalendarView({ trailing }: { trailing?: React.ReactNode } = {}) {
   const app = useApp();
   const toast = useToast();
   const [mode, setMode] = useState<Mode>('week');
@@ -868,6 +869,7 @@ export function CalendarView() {
             </button>
           </div>
         )}
+        {trailing && <div className="view-search-end">{trailing}</div>}
       </TopSearch>
       {dateMenu && (
         <Menu

@@ -7,10 +7,12 @@ import { isMac, keyLabel } from '../lib/platform';
 import { SyncIndicator } from './SyncIndicator';
 
 /**
- * The bar across the top of the main area: mailbox tabs, sync and New email.
+ * The bar across the top of the main area: mailbox tabs, sync, and New email outside Mail.
  * Search isn't here; each view puts its own on the canvas, beneath the tabs.
  */
 export function TopBar() {
+  // In Mail, New email sits above the reading pane instead.
+  const inMail = useApp().route.view === 'mail';
   return (
     <header className="topbar">
       <MailboxTabs />
@@ -18,15 +20,17 @@ export function TopBar() {
       <span className="spacer" />
       <UpdateButton />
       <SyncIndicator />
-      <button
-        type="button"
-        className="btn btn-ghost btn-icon topbar-new"
-        onClick={() => runCommand('newMessage')}
-        title={`New email (${keyLabel('Mod+N')})`}
-        aria-label="New email"
-      >
-        <SquarePen size={18} />
-      </button>
+      {!inMail && (
+        <button
+          type="button"
+          className="btn btn-ghost btn-icon topbar-new"
+          onClick={() => runCommand('newMessage')}
+          title={`New email (${keyLabel('Mod+N')})`}
+          aria-label="New email"
+        >
+          <SquarePen size={18} />
+        </button>
+      )}
     </header>
   );
 }

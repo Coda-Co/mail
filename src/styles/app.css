@@ -361,6 +361,16 @@ h3 {
   flex: 1 1 auto;
 }
 
+.view-search-end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+
+.view-search .new-email {
+  height: 36px;
+}
+
 /* Calendar and People: the search row above, the card below. */
 .view-body {
   flex: 1;

@@ -81,6 +81,7 @@ export function SearchHeader({
   resultCount,
   onSubmit,
   inputRef,
+  trailing,
 }: {
   state: SearchState;
   onChange: (s: SearchState) => void;
@@ -90,6 +91,8 @@ export function SearchHeader({
   /** Enter in the search box. */
   onSubmit?: () => void;
   inputRef: React.RefObject<HTMLInputElement>;
+  /** At the right end of the row, after the result count. */
+  trailing?: React.ReactNode;
 }) {
   const { graphAccounts, accountById } = useApp();
   const [open, setOpen] = useState<null | { kind: 'from' | 'to' | 'date' | 'account' | 'field'; anchor: HTMLElement }>(null);
@@ -178,6 +181,7 @@ export function SearchHeader({
         <span className="spacer" />
         {resultCount !== null && <span className="count">{plural(resultCount, 'result')}</span>}
       </div>
+      {trailing}
 
       {open?.kind === 'from' && <PersonPicker anchor={open.anchor} onClose={() => setOpen(null)} onPick={(p) => set({ from: p.email }, { fromName: p.name })} />}
       {open?.kind === 'to' && <PersonPicker anchor={open.anchor} onClose={() => setOpen(null)} onPick={(p) => set({ to: p.email }, { toName: p.name })} />}

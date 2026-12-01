@@ -105,12 +105,8 @@ function CalendarWindow() {
   return (
     <div className="app">
       <main className="app-main">
-        <header className="topbar">
-          <span className="topbar-fill" />
-          <SyncIndicator />
-        </header>
         <div className="app-body">
-          <CalendarView />
+          <CalendarView trailing={<SyncIndicator />} />
         </div>
       </main>
       {app.settingsTab && <SettingsModal />}
