@@ -654,12 +654,32 @@ pub struct EventInput {
     pub location: String,
     #[serde(default)]
     pub body_html: String,
+    /// Required attendees.
     #[serde(default)]
     pub attendees: Vec<Address>,
+    /// Optional attendees. Someone in both lists is required.
+    #[serde(default)]
+    pub optional_attendees: Vec<Address>,
     #[serde(default)]
     pub is_online_meeting: bool,
     #[serde(default)]
     pub reminder_minutes: Option<i64>,
+    /// On an update, who is sent it. Ignored when creating an event.
+    #[serde(default)]
+    pub send_updates: SendUpdates,
+}
+
+/// Who hears about a change to a meeting you organise.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SendUpdates {
+    /// Every attendee gets the updated meeting.
+    #[default]
+    All,
+    /// Only people added get an invitation and only people removed get a cancellation, as in
+    /// Outlook's "Send updates only to added or deleted attendees". Applies only when nothing
+    /// but the attendee list changed; any other change goes to everyone.
+    Changed,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

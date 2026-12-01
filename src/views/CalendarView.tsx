@@ -266,7 +266,8 @@ function retimed(event: CalendarEvent, start: Date, end: Date): EventInput {
     isAllDay: false,
     location: event.location,
     bodyHtml: event.bodyHtml,
-    attendees: event.attendees.filter((a) => a.response !== 'organizer').map((a) => a.address),
+    attendees: event.attendees.filter((a) => a.response !== 'organizer' && a.type !== 'optional').map((a) => a.address),
+    optionalAttendees: event.attendees.filter((a) => a.response !== 'organizer' && a.type === 'optional').map((a) => a.address),
     isOnlineMeeting: event.isOnlineMeeting,
     reminderMinutes: event.reminderMinutes,
   };

@@ -10,7 +10,8 @@ import { CalendarView } from './views/CalendarView';
 import { PeopleView } from './views/PeopleView';
 import { WebAccountView } from './views/WebAccountView';
 import { SettingsModal } from './views/SettingsModal';
-import { ComposeWindow, MessageWindow } from './views/PopOutWindows';
+import { ComposeWindow, MessageWindow, closeWindow } from './views/PopOutWindows';
+import { EventWindow } from './views/EventForm';
 import { runCommand, useCommand } from './lib/commands';
 import { api, EVENTS, onEvent } from './api';
 import { isBrowserReserved, isTypingTarget, resolveShortcut } from './lib/shortcuts';
@@ -124,12 +125,14 @@ function CalendarWindow() {
   );
 }
 
-function PopOut({ kind, id }: { kind: 'compose' | 'message'; id: string }) {
+type PopKind = 'compose' | 'message' | 'event';
+
+function PopOut({ kind, id }: { kind: PopKind; id: string }) {
   useGlobalShortcuts();
   const app = useApp();
   return (
     <>
-      {kind === 'compose' ? <ComposeWindow draftId={id} /> : <MessageWindow messageId={id} />}
+      {kind === 'compose' ? <ComposeWindow draftId={id} /> : kind === 'event' ? <EventWindow handoffKey={id} onDone={() => void closeWindow()} /> : <MessageWindow messageId={id} />}
       {/* The compose window's signature picker can open signature settings. */}
       {app.settingsTab && <SettingsModal />}
     </>
@@ -138,10 +141,10 @@ function PopOut({ kind, id }: { kind: 'compose' | 'message'; id: string }) {
 
 export function App() {
   const hash = window.location.hash;
-  const popout = hash.match(/^#\/(compose|message)\/(.+)$/);
+  const popout = hash.match(/^#\/(compose|message|event)\/(.+)$/);
   return (
     <ToastProvider>
-      <AppProvider>{popout ? <PopOut kind={popout[1] as 'compose' | 'message'} id={decodeURIComponent(popout[2])} /> : isCalendarWindow ? <CalendarWindow /> : <Shell />}</AppProvider>
+      <AppProvider>{popout ? <PopOut kind={popout[1] as PopKind} id={decodeURIComponent(popout[2])} /> : isCalendarWindow ? <CalendarWindow /> : <Shell />}</AppProvider>
     </ToastProvider>
   );
 }

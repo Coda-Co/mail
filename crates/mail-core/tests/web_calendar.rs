@@ -201,8 +201,10 @@ fn web_events_refuse_changes() {
         location: String::new(),
         body_html: String::new(),
         attendees: vec![],
+        optional_attendees: vec![],
         is_online_meeting: false,
         reminder_minutes: None,
+        send_updates: SendUpdates::All,
     };
     assert!(read_only(svc.update_event(&id, &input).map(|_| ())));
     assert!(read_only(svc.delete_event(&id)));

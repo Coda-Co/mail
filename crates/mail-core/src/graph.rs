@@ -378,6 +378,26 @@ pub fn recipients(list: &[Address]) -> Value {
     Value::Array(list.iter().map(|a| json!({"emailAddress": {"name": a.name, "address": a.email}})).collect())
 }
 
+fn attendees_json(e: &EventRecord) -> Value {
+    e.attendees
+        .iter()
+        .filter(|a| a.response != ResponseStatus::Organizer)
+        .map(|a| {
+            json!({
+                "emailAddress": {"name": a.address.name, "address": a.address.email},
+                "type": match a.kind { AttendeeType::Optional => "optional", AttendeeType::Resource => "resource", AttendeeType::Required => "required" }
+            })
+        })
+        .collect()
+}
+
+/// Body for an update that changes only who is invited. With nothing else in the PATCH,
+/// Exchange sends the invitation to the people added and a cancellation to the people
+/// removed, and leaves everyone else alone.
+pub fn attendees_payload(e: &EventRecord) -> Value {
+    json!({ "attendees": attendees_json(e) })
+}
+
 /// Body for creating or updating an event. All-day events are sent as local dates in the local zone.
 pub fn event_payload(e: &EventRecord) -> Value {
     let tz = iana_time_zone::get_timezone().unwrap_or_else(|_| "UTC".into());
@@ -398,10 +418,7 @@ pub fn event_payload(e: &EventRecord) -> Value {
         "end": {"dateTime": end, "timeZone": zone},
         "isAllDay": e.is_all_day,
         "location": {"displayName": e.location},
-        "attendees": e.attendees.iter().map(|a| json!({
-            "emailAddress": {"name": a.address.name, "address": a.address.email},
-            "type": match a.kind { AttendeeType::Optional => "optional", AttendeeType::Resource => "resource", AttendeeType::Required => "required" }
-        })).collect::<Vec<_>>(),
+        "attendees": attendees_json(e),
         "isOnlineMeeting": e.is_online_meeting,
         "isReminderOn": e.reminder_minutes.is_some(),
     });

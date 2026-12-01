@@ -851,11 +851,12 @@ impl<'a> Syncer<'a> {
                     db.upsert_event(&server)
                 })?;
             }
-            Op::UpdateEvent { event_id } => {
+            Op::UpdateEvent { event_id, attendees_only } => {
                 let color = self.account.color.clone();
                 let Ok(ev) = self.db(|db| db.get_event(event_id, &color)) else { return Ok(()) };
                 let rec = self.event_rec(&ev)?;
-                let v = ignore_404(self.graph.patch(&format!("/me/events/{}", quote(event_id)), &graph::event_payload(&rec)).await)?;
+                let payload = if *attendees_only { graph::attendees_payload(&rec) } else { graph::event_payload(&rec) };
+                let v = ignore_404(self.graph.patch(&format!("/me/events/{}", quote(event_id)), &payload).await)?;
                 if !v.is_null() {
                     let server = graph::event_record(&v, &rec.calendar_id);
                     self.db(|db| db.upsert_event(&server))?;

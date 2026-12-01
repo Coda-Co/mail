@@ -94,7 +94,24 @@ export function Menu({ anchor, items, onClose, align }: { anchor: Anchor; items:
 
 // ---------- Modal ----------
 
-export function Modal({ title, onClose, children, footer, wide, className }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; className?: string }) {
+export function Modal({
+  title,
+  onClose,
+  children,
+  footer,
+  wide,
+  className,
+  actions,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+  wide?: boolean;
+  className?: string;
+  /** Buttons in the header, before Close. */
+  actions?: ReactNode;
+}) {
   useCommand('escape', () => {
     onClose();
   });
@@ -108,6 +125,7 @@ export function Modal({ title, onClose, children, footer, wide, className }: { t
       <div className={`modal${wide ? ' wide' : ''}${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-header">
           <h2>{title}</h2>
+          {actions}
           <button type="button" className="btn btn-ghost btn-icon" aria-label="Close" onClick={onClose}>
             <X size={16} />
           </button>

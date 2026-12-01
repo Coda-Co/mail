@@ -10,7 +10,7 @@ import { fullTime } from '../lib/dates';
 import { useCommand } from '../lib/commands';
 import { isTauri } from '../api';
 
-async function closeWindow() {
+export async function closeWindow() {
   if (isTauri) {
     const { getCurrentWindow } = await import('@tauri-apps/api/window');
     await getCurrentWindow().close();

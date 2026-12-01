@@ -1350,10 +1350,7 @@ impl MailService {
             location: input.location.clone(),
             body_html: input.body_html.clone(),
             organizer,
-            attendees: clean_addresses(&input.attendees)
-                .into_iter()
-                .map(|a| Attendee { address: a, kind: AttendeeType::Required, response: ResponseStatus::None })
-                .collect(),
+            attendees: event_attendees(input),
             my_response: ResponseStatus::Organizer,
             is_online_meeting: input.is_online_meeting,
             online_meeting_url: None,
@@ -1394,16 +1391,19 @@ impl MailService {
         rec.local_only = raw.starts_with("local-ev");
         rec.my_response = old.my_response;
         rec.online_meeting_url = old.online_meeting_url.clone();
-        // Keep attendee responses we already know.
+        // Keep attendee responses we already know, and rooms stay rooms.
         for a in rec.attendees.iter_mut() {
             if let Some(o) = old.attendees.iter().find(|o| o.address.email.eq_ignore_ascii_case(&a.address.email)) {
                 a.response = o.response;
-                a.kind = o.kind;
+                if o.kind == AttendeeType::Resource {
+                    a.kind = o.kind;
+                }
             }
         }
+        let attendees_only = input.send_updates == SendUpdates::Changed && only_attendees_changed(&old, &rec);
         self.with_account(acc, |db| db.upsert_event(&rec))?;
         if !rec.local_only {
-            self.enqueue(acc, &Op::UpdateEvent { event_id: raw.to_string() })?;
+            self.enqueue(acc, &Op::UpdateEvent { event_id: raw.to_string(), attendees_only })?;
         }
         self.changed(vec![acc.to_string()]);
         self.get_event(id)
@@ -1547,6 +1547,38 @@ pub fn valid_email(e: &str) -> bool {
         Some((l, d)) => !l.is_empty() && d.contains('.') && !d.starts_with('.') && !d.ends_with('.') && !e.contains(char::is_whitespace),
         None => false,
     }
+}
+
+/// Required attendees, then optional ones; someone in both lists is required.
+fn event_attendees(input: &EventInput) -> Vec<Attendee> {
+    let required = clean_addresses(&input.attendees);
+    let optional: Vec<Address> = clean_addresses(&input.optional_attendees)
+        .into_iter()
+        .filter(|o| !required.iter().any(|r| r.email.eq_ignore_ascii_case(&o.email)))
+        .collect();
+    let att = |kind| move |address| Attendee { address, kind, response: ResponseStatus::None };
+    required.into_iter().map(att(AttendeeType::Required)).chain(optional.into_iter().map(att(AttendeeType::Optional))).collect()
+}
+
+/// Whether an edit changed the attendee list (who, or required/optional) and nothing attendees see.
+fn only_attendees_changed(old: &CalendarEvent, new: &EventRecord) -> bool {
+    let key = |list: &[Attendee]| {
+        let mut v: Vec<(String, AttendeeType)> = list.iter().filter(|a| a.response != ResponseStatus::Organizer).map(|a| (a.address.email.to_ascii_lowercase(), a.kind)).collect();
+        v.sort_by(|a, b| a.0.cmp(&b.0));
+        v
+    };
+    let same_time = |a: &str, b: &str| match (chrono::DateTime::parse_from_rfc3339(a), chrono::DateTime::parse_from_rfc3339(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    };
+    key(&old.attendees) != key(&new.attendees)
+        && old.subject == new.subject
+        && same_time(&old.start, &new.start)
+        && same_time(&old.end, &new.end)
+        && old.is_all_day == new.is_all_day
+        && old.location == new.location
+        && old.body_html == new.body_html
+        && old.is_online_meeting == new.is_online_meeting
 }
 
 fn clean_addresses(list: &[Address]) -> Vec<Address> {
