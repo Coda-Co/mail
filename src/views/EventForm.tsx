@@ -280,37 +280,6 @@ export function EventForm({
           <input id="ev-title" className="input" autoFocus value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Add a title" />
         </div>
         <div className="form-row">
-          <div className="form-label-row">
-            <span className="form-label">{showOptional ? 'Required' : 'Attendees'}</span>
-            {!showOptional && (
-              <button type="button" className="link-button" onClick={() => setShowOptional(true)}>
-                Add optional
-              </button>
-            )}
-          </div>
-          <div className="input" style={{ display: 'flex' }}>
-            <AddressField label={showOptional ? 'Required attendees' : 'Attendees'} value={attendees} onChange={changeAttendees} />
-          </div>
-        </div>
-        {showOptional && (
-          <div className="form-row">
-            <span className="form-label">Optional</span>
-            <div className="input" style={{ display: 'flex' }}>
-              <AddressField label="Optional attendees" value={optional} onChange={changeOptional} autoFocus={!initial && optional.length === 0} />
-            </div>
-          </div>
-        )}
-        <div className="form-row">
-          <label htmlFor="ev-account">Calendar</label>
-          <select id="ev-account" className="select" value={accountId} onChange={(e) => setAccountId(e.target.value)} disabled={!!event}>
-            {graphAccounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.displayName}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="form-row">
           <span className="form-label">When</span>
           <div className="when-row">
             <DateButton label={allDay ? 'First day' : 'Date'} value={from} onChange={moveStart} />
@@ -359,6 +328,37 @@ export function EventForm({
               ))}
             </select>
           </label>
+        </div>
+        <div className="form-row">
+          <div className="form-label-row">
+            <span className="form-label">{showOptional ? 'Required' : 'Attendees'}</span>
+            {!showOptional && (
+              <button type="button" className="link-button" onClick={() => setShowOptional(true)}>
+                Add optional
+              </button>
+            )}
+          </div>
+          <div className="input" style={{ display: 'flex' }}>
+            <AddressField label={showOptional ? 'Required attendees' : 'Attendees'} value={attendees} onChange={changeAttendees} />
+          </div>
+        </div>
+        {showOptional && (
+          <div className="form-row">
+            <span className="form-label">Optional</span>
+            <div className="input" style={{ display: 'flex' }}>
+              <AddressField label="Optional attendees" value={optional} onChange={changeOptional} autoFocus={!initial && optional.length === 0} />
+            </div>
+          </div>
+        )}
+        <div className="form-row">
+          <label htmlFor="ev-account">Calendar</label>
+          <select id="ev-account" className="select" value={accountId} onChange={(e) => setAccountId(e.target.value)} disabled={!!event}>
+            {graphAccounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.displayName}
+              </option>
+            ))}
+          </select>
         </div>
         <div className="form-row">
           <label htmlFor="ev-location">Location</label>
