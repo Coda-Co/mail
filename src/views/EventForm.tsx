@@ -351,16 +351,6 @@ export function EventForm({
           </div>
         )}
         <div className="form-row">
-          <label htmlFor="ev-account">Calendar</label>
-          <select id="ev-account" className="select" value={accountId} onChange={(e) => setAccountId(e.target.value)} disabled={!!event}>
-            {graphAccounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.displayName}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="form-row">
           <label htmlFor="ev-location">Location</label>
           <input id="ev-location" className="input" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Room or address" />
         </div>
@@ -374,11 +364,29 @@ export function EventForm({
       </div>
   );
 
+  const calendarPicker = (
+    <select
+      className="header-select"
+      aria-label="Calendar"
+      title={event ? 'Calendar (cannot be changed after saving)' : 'Calendar'}
+      value={accountId}
+      onChange={(e) => setAccountId(e.target.value)}
+      disabled={!!event || graphAccounts.length < 2}
+    >
+      {graphAccounts.map((a) => (
+        <option key={a.id} value={a.id}>
+          {a.displayName}
+        </option>
+      ))}
+    </select>
+  );
+
   if (layout === 'window') {
     return (
       <div className="popout event-popout">
         <div className="modal-header">
           <h2>{title}</h2>
+          {calendarPicker}
         </div>
         {fields}
         <div className="modal-footer">{footer}</div>
@@ -391,9 +399,12 @@ export function EventForm({
       onClose={onClose}
       footer={footer}
       actions={
-        <button type="button" className="btn btn-ghost btn-icon" aria-label="Open in new window" title="Open in new window" onClick={popOut}>
-          <ExternalLink size={15} />
-        </button>
+        <>
+          {calendarPicker}
+          <button type="button" className="btn btn-ghost btn-icon" aria-label="Open in new window" title="Open in new window" onClick={popOut}>
+            <ExternalLink size={15} />
+          </button>
+        </>
       }
     >
       {fields}
