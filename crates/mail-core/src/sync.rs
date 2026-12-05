@@ -181,12 +181,15 @@ impl<'a> Syncer<'a> {
     }
 
     async fn sync_me(&self) -> Result<()> {
-        if self.svc.app().kv_get("me")?.is_some() {
+        // A stored profile with a blank name is fetched again rather than kept for good.
+        let stored = self.svc.app().kv_get("me")?.and_then(|raw| serde_json::from_str::<Me>(&raw).ok());
+        if stored.as_ref().is_some_and(|m| !m.name.trim().is_empty()) {
             return Ok(());
         }
         let me = self.graph.get("/me?$select=displayName,mail,userPrincipalName").await?;
+        let name = me.get("displayName").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
         let email = me.get("mail").and_then(|v| v.as_str()).or_else(|| me.get("userPrincipalName").and_then(|v| v.as_str())).unwrap_or(&self.account.email);
-        self.svc.set_me(&Me { name: me.get("displayName").and_then(|v| v.as_str()).unwrap_or("").to_string(), email: email.to_string() })
+        self.svc.set_me(&Me { name, email: email.to_string() })
     }
 
     // ------------------------------------------------------------ folders

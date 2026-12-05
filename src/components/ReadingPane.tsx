@@ -66,7 +66,7 @@ function RecipientLine({ message, onActive }: { message: Message; onActive: (a: 
   const { me, accounts } = useApp();
   const myEmails = accounts.map((a) => a.email.toLowerCase());
   const [all, setAll] = useState(false);
-  const label = (a: Address) => (myEmails.includes(a.email.toLowerCase()) ? me.name : a.name || a.email);
+  const label = (a: Address) => (myEmails.includes(a.email.toLowerCase()) && me.name) || a.name || a.email;
   const list = (addrs: Address[]) =>
     addrs.map((a, i) => (
       <Fragment key={`${a.email}-${i}`}>
