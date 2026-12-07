@@ -201,7 +201,7 @@ function EventModal({ event, onClose, onChanged, onEdit, onDeleted }: { event: C
             <div className="fact">
               <UserRound size={16} aria-hidden />
               <span title={organizer.email}>
-                Invited by {organizer.name || organizer.email}
+                From {organizer.name || organizer.email}
                 {organizer.name && organizer.email && <span className="muted"> · {organizer.email}</span>}
               </span>
             </div>
