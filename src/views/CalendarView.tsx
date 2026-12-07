@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, Clock, LoaderCircle, MapPin, Reply, ReplyAll, Video } from 'lucide-react';
+import { Check, Clock, LoaderCircle, MapPin, Reply, ReplyAll, UserRound, Video } from 'lucide-react';
 import { api } from '../api';
-import type { CalendarEvent, EventField, EventInput, ResponseStatus } from '../api/types';
+import type { Address, Attendee, CalendarEvent, EventField, EventInput, ResponseStatus } from '../api/types';
 import { useApp } from '../state/app';
 import { addDays, dayShort, hhmm, longDate, monthName, rangeTitle, sameDay, shortDate, startOfDay, startOfWeek } from '../lib/dates';
 import { now } from '../lib/clock';
@@ -24,6 +24,12 @@ type Mode = 'day' | 'week' | 'month';
 const HOUR = 56;
 
 const RESPONSE_TEXT: Partial<Record<ResponseStatus, string>> = { accepted: 'You accepted', tentative: 'You tentatively accepted', declined: 'You declined' };
+
+/** Who sent the invite: the event's organiser, or failing that the attendee marked as organiser. */
+function inviter(event: CalendarEvent, attendees: Attendee[]): Address | undefined {
+  if (event.organizer.email || event.organizer.name) return event.organizer;
+  return attendees.find((a) => a.response === 'organizer')?.address;
+}
 
 /** "Join Teams meeting" / "Join Zoom meeting" etc., from the join link's host. */
 function joinLabel(url: string): string {
@@ -86,7 +92,13 @@ function EventModal({ event, onClose, onChanged, onEdit, onDeleted }: { event: C
     : oneDay
       ? `${longDate(start)} · ${hhmm(start)} – ${hhmm(end)}`
       : `${longDate(start)} ${hhmm(start)} – ${longDate(end)} ${hhmm(end)}`;
-  const attendees = [...webAttendees].sort((a, b) => (a.response === 'organizer' ? -1 : b.response === 'organizer' ? 1 : 0));
+  const myEmail = acc?.email ?? '';
+  const organizer = inviter(event, webAttendees);
+  const organizerEmail = organizer?.email.toLowerCase() ?? '';
+  // Graph often lists the organiser as a plain attendee, so match on address too.
+  const isOrganizer = (a: Attendee) => a.response === 'organizer' || (!!organizerEmail && a.address.email.toLowerCase() === organizerEmail);
+  const iOrganised = event.myResponse === 'organizer' || (!!organizerEmail && organizerEmail === myEmail.toLowerCase());
+  const attendees = [...webAttendees].sort((a, b) => Number(isOrganizer(b)) - Number(isOrganizer(a)));
   const shown = showAll ? attendees : attendees.slice(0, 3);
   const respond = async (r: Rsvp, o: RsvpOptions) => {
     try {
@@ -97,7 +109,6 @@ function EventModal({ event, onClose, onChanged, onEdit, onDeleted }: { event: C
   };
   // Email the people on the invite. Web accounts send from Outlook on the web, so they don't get this.
   const withAttendees = { ...event, attendees: webAttendees };
-  const myEmail = acc?.email ?? '';
   const canReply = !fromWeb && canReplyToEvent(withAttendees, myEmail);
   const showReplyAll = canReply && replyAllDiffers(withAttendees, myEmail);
   const replyTo = async (mode: EventReplyMode) => {
@@ -186,6 +197,15 @@ function EventModal({ event, onClose, onChanged, onEdit, onDeleted }: { event: C
               <span>{event.location}</span>
             </div>
           )}
+          {organizer && !iOrganised && (
+            <div className="fact">
+              <UserRound size={16} aria-hidden />
+              <span title={organizer.email}>
+                From {organizer.name || organizer.email}
+                {organizer.name && organizer.email && <span className="muted"> · {organizer.email}</span>}
+              </span>
+            </div>
+          )}
           {!actions.respond && event.readOnly && RESPONSE_TEXT[event.myResponse] && (
             <div className="fact">
               <Check size={16} aria-hidden />
@@ -220,7 +240,7 @@ function EventModal({ event, onClose, onChanged, onEdit, onDeleted }: { event: C
                 <span key={a.address.email || a.address.name} title={a.address.email}>
                   {a.address.name || a.address.email}
                   {a.address.email && a.address.name && <span className="muted"> · {a.address.email}</span>}
-                  {a.response === 'organizer' && <span className="muted"> · organiser</span>}
+                  {isOrganizer(a) && <span className="muted"> · organiser</span>}
                   {a.response === 'declined' && <span className="muted"> · declined</span>}
                   {a.response === 'tentative' && <span className="muted"> · maybe</span>}
                 </span>
