@@ -2613,6 +2613,8 @@ dependencies = [
  "cookie",
  "drag",
  "mail-core",
+ "objc2",
+ "objc2-app-kit",
  "reqwest 0.12.28",
  "serde",
  "serde_json",

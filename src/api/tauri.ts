@@ -81,6 +81,7 @@ export const tauriApi: MailApi = {
   popOut: (kind, id) => call('pop_out', { kind, id }),
   openCalendarWindow: () => call('open_calendar_window'),
   showMain: (hash) => call('show_main', { hash }),
+  nativeEdit: (action) => call('native_edit', { action }),
   dockBack: (draftId) => call('dock_back', { draftId }),
 
   showWebAccount: (accountId, bounds) => call('show_web_account', { accountId, bounds }),

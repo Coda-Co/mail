@@ -3,6 +3,7 @@
 // may only call the reporting commands (and forward the app's Ctrl+1–9 shortcuts).
 const COMMANDS: &[&str] = &[
     "me",
+    "native_edit",
     "list_accounts",
     "add_account",
     "add_web_account",

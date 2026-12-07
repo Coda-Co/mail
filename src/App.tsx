@@ -14,7 +14,7 @@ import { ComposeWindow, MessageWindow, closeWindow } from './views/PopOutWindows
 import { EventWindow } from './views/EventForm';
 import { runCommand, useCommand } from './lib/commands';
 import { api, EVENTS, onEvent } from './api';
-import { isBrowserReserved, isTypingTarget, resolveShortcut } from './lib/shortcuts';
+import { isBrowserReserved, isTypingTarget, replayMenuKey, resolveShortcut } from './lib/shortcuts';
 import { isMac } from './lib/platform';
 
 function useGlobalShortcuts() {
@@ -45,10 +45,26 @@ function useWebAccountShortcuts() {
   );
 }
 
+/**
+ * macOS menu items (and their Cmd shortcuts) chosen in the main window: replay the key where
+ * focus is; an edit item nothing here took (Copy, Paste, Undo…) does the native action.
+ */
+function useMenuKeys() {
+  useEffect(
+    () =>
+      onEvent<{ combo: string; edit: string | null }>(EVENTS.menuKey, ({ combo, edit }) => {
+        const handled = replayMenuKey(combo, document.activeElement ?? document.body);
+        if (!handled && edit) void api.nativeEdit(edit);
+      }),
+    [],
+  );
+}
+
 function Shell() {
   const app = useApp();
   useGlobalShortcuts();
   useWebAccountShortcuts();
+  useMenuKeys();
   useCommand('goCalendar', () => app.navigate({ view: 'calendar' }));
   useCommand('goPeople', () => app.navigate({ view: 'people' }));
   // Sent by the calendar window when something there opens mail, people or a web account.

@@ -6,6 +6,7 @@ mod commands;
 mod clipboard;
 mod drag;
 mod events;
+mod menu;
 mod state;
 mod tray;
 mod updater;
@@ -66,6 +67,10 @@ pub fn run() {
 
     #[cfg(feature = "updater")]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+
+    // macOS: a menu bar that carries the Cmd shortcuts the interface can't receive (menu.rs).
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(|app| menu::build(app)).on_menu_event(|app, e| menu::on_event(app, e.id().as_ref()));
 
     builder
         .setup(|app| {
@@ -137,6 +142,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::me,
+            menu::native_edit,
             commands::open_calendar_window,
             commands::show_main,
             commands::list_accounts,

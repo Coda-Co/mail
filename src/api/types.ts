@@ -480,6 +480,8 @@ export interface MailApi {
   openCalendarWindow(): Promise<void>;
   /** Bring the main window forward at a route (`#/mail`, `#/web/<id>`…). */
   showMain(hash: string): Promise<void>;
+  /** macOS: a standard edit action (copy, paste, undo…) on whatever has keyboard focus. */
+  nativeEdit(action: string): Promise<void>;
   /** Close the pop-out window and show the draft inline again. */
   dockBack(draftId: string): Promise<void>;
 
@@ -534,6 +536,8 @@ export const EVENTS = {
   webUnread: 'web-account://unread',
   /** payload: { digit: 1–9 } — Ctrl/Cmd+digit pressed inside a web account */
   webShortcut: 'web-account://shortcut',
+  /** payload: { combo: 'Mod+C', edit: 'copy' | null } — a macOS menu item (or its Cmd shortcut) chosen in the main window */
+  menuKey: 'menu://key',
   /** payload: { draftId } — a pop-out draft was docked back or closed */
   draftDocked: 'draft://docked',
   /** payload: { draftId } — draft changed in another window */

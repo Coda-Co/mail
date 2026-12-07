@@ -5,6 +5,7 @@ identifier = "app-windows"
 description = "Everything the main, compose, message and calendar windows may call."
 permissions = [
   "allow-me",
+  "allow-native-edit",
   "allow-list-accounts",
   "allow-add-account",
   "allow-add-web-account",

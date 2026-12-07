@@ -1077,6 +1077,7 @@ export const demoApi: MailApi = {
       window.opener.focus();
     }
   },
+  async nativeEdit() {},
   async dockBack(draftId) {
     const d = state.drafts.find((x) => x.id === draftId);
     if (d) d.poppedOut = false;

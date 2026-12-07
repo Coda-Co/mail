@@ -106,3 +106,26 @@ export function resolveShortcut(e: KeyLike, typing: boolean, mac: boolean): Shor
   }
   return null;
 }
+
+/**
+ * macOS: replays a menu shortcut ("Mod+Shift+R") as a Cmd keydown on the focused element, so
+ * the same handlers run as for a real key press (the interface's web view never gets Cmd
+ * keys itself; see src-tauri/src/menu.rs). True when a handler took it.
+ */
+export function replayMenuKey(combo: string, target: EventTarget): boolean {
+  const parts = combo.split('+');
+  const key = parts[parts.length - 1];
+  const shift = parts.includes('Shift');
+  const e = new KeyboardEvent('keydown', {
+    key: key.length === 1 ? (shift ? key.toUpperCase() : key.toLowerCase()) : key,
+    code: /^[0-9]$/.test(key) ? `Digit${key}` : key.length === 1 ? `Key${key.toUpperCase()}` : key,
+    metaKey: parts.includes('Mod'),
+    shiftKey: shift,
+    altKey: parts.includes('Alt'),
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+  });
+  target.dispatchEvent(e);
+  return e.defaultPrevented;
+}
