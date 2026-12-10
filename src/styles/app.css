@@ -2408,6 +2408,39 @@ h3 {
   margin: 0;
 }
 
+.draft-editor a {
+  color: var(--accent);
+}
+
+/* ---------- Compose formatting toolbar ---------- */
+
+.compose-toolbar {
+  background: transparent;
+  padding: 4px 10px;
+}
+
+/* Inline drafts have no side padding: line the icons up with the field labels. */
+.draft-section .compose-toolbar {
+  padding: 4px 0;
+  margin-left: -6px;
+}
+
+.popout .compose-toolbar {
+  padding: 4px 18px;
+}
+
+.compose-toolbar .toolbar-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 6px;
+  background: var(--border);
+}
+
+.compose-toolbar button.active {
+  background: var(--row-hover);
+  color: var(--text);
+}
+
 .rich-editor[data-empty='true']::before {
   content: attr(data-placeholder);
   color: var(--placeholder);

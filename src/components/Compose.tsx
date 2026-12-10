@@ -6,6 +6,7 @@ import { AccountPicker } from './AccountPicker';
 import { AddressField } from './AddressField';
 import { SignaturePicker } from './SignaturePicker';
 import { RichEditor, type RichEditorHandle } from './RichEditor';
+import { FormatToolbar } from './FormatToolbar';
 import { useFieldCapitals } from './Spelling';
 import { useToast } from './ui';
 import { useCommand } from '../lib/commands';
@@ -130,7 +131,8 @@ export function Compose({ initial, layout, onDone, autoFocus }: Props) {
   const subjectField = useFieldCapitals(settings.autocapitalize);
   const editor = useRef<RichEditorHandle>(null);
   const root = useRef<HTMLDivElement>(null);
-  const [showCc, setShowCc] = useState(initial.cc.length > 0);
+  // Cc is always offered; Bcc stays behind its toggle unless the draft already has some.
+  const [showCc, setShowCc] = useState(true);
   const [showBcc, setShowBcc] = useState(initial.bcc.length > 0);
   const [sending, setSending] = useState(false);
   // A held or failed send shows why on the card.
@@ -390,6 +392,7 @@ export function Compose({ initial, layout, onDone, autoFocus }: Props) {
       <input ref={subjectField} className="plain" aria-label="Subject" autoCapitalize={settings.autocapitalize ? 'off' : undefined} value={draft.subject} onChange={(e) => update({ subject: e.target.value })} />
     </div>
   );
+  const toolbar = <FormatToolbar editor={editor} onChange={(bodyHtml) => update({ bodyHtml })} />;
   const body = (
     <RichEditor
       ref={editor}
@@ -445,6 +448,7 @@ export function Compose({ initial, layout, onDone, autoFocus }: Props) {
         {subjectRow}
         {/* Attachments sit above the message, under the address fields. */}
         {attachments}
+        {toolbar}
         <div className="popout-body">
           {body}
           {source && (
@@ -489,6 +493,7 @@ export function Compose({ initial, layout, onDone, autoFocus }: Props) {
       {subjectRow}
       {/* Attachments sit above the message, under the address fields. */}
       {attachments}
+      {toolbar}
       {body}
       {error && <div className="draft-error">{error}</div>}
     </div>
