@@ -10,6 +10,9 @@
 //! Pop-out windows (compose, message, calendar) are top-level web views: their pages see Cmd
 //! keys first and the menu only acts on what they leave, so there only edit items act.
 
+// Only macOS builds the menu; elsewhere this module is unused but still compiled (`native_edit`).
+#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+
 use crate::MAIN;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime};
