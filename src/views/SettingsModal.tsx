@@ -316,6 +316,9 @@ function GeneralTab() {
           {keyLabel('Mod+N')} new · {keyLabel('Mod+R')} reply · {keyLabel('Mod+Shift+R')} reply all · E archive · Delete delete · {keyLabel('Mod+U')} mark unread · {keyLabel('Mod+Z')} undo · {keyLabel('Mod+Enter')} send · {keyLabel('Mod+E')} search · Esc close (empty or unchanged drafts are discarded) ·{' '}
           {keyLabel('Mod+1')} mail · {keyLabel('Mod+2')} calendar · {keyLabel('Mod+3')} people · {keyLabel('Mod+4')}–{keyLabel('Mod+9')} mailboxes, in tab order · J/K next, previous
         </span>
+        <span className="hint">
+          Writing: {keyLabel('Mod+B')} bold · {keyLabel('Mod+I')} italic · {keyLabel('Mod+U')} underline · {keyLabel('Mod+K')} link · {keyLabel('Mod+Shift+8')} bullets · {keyLabel('Mod+Shift+7')} numbers · Tab / Shift+Tab nest a list item · start a line with “- ” or “1. ” for a list
+        </span>
       </div>
       <div className="settings-group">
         <h3>Images</h3>

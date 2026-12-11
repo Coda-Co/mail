@@ -10,6 +10,9 @@
 //! Pop-out windows (compose, message, calendar) are top-level web views: their pages see Cmd
 //! keys first and the menu only acts on what they leave, so there only edit items act.
 
+// Only macOS builds the menu; elsewhere this module is unused but still compiled (`native_edit`).
+#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+
 use crate::MAIN;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime};
@@ -111,6 +114,23 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             &key(app, "Mod+Enter", "Send")?,
         ],
     )?;
+    // Cmd+U (underline) is already Mark as Unread above: in the message editor it underlines.
+    let format_menu = Submenu::with_items(
+        app,
+        "Format",
+        true,
+        &[
+            &key(app, "Mod+B", "Bold")?,
+            &key(app, "Mod+I", "Italic")?,
+            &sep()?,
+            &key(app, "Mod+Shift+8", "Bulleted List")?,
+            &key(app, "Mod+Shift+7", "Numbered List")?,
+            &key(app, "Mod+[", "Decrease Indent")?,
+            &key(app, "Mod+]", "Increase Indent")?,
+            &sep()?,
+            &key(app, "Mod+K", "Link…")?,
+        ],
+    )?;
     let mut go_items = vec![
         key(app, "Mod+1", "Mail")?,
         key(app, "Mod+2", "Calendar")?,
@@ -139,7 +159,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             &PredefinedMenuItem::bring_all_to_front(app, None)?,
         ],
     )?;
-    Menu::with_items(app, &[&app_menu, &file, &edit, &message, &go, &window])
+    Menu::with_items(app, &[&app_menu, &file, &edit, &format_menu, &message, &go, &window])
 }
 
 /// A menu item was chosen, or its shortcut pressed.
