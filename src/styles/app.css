@@ -2412,33 +2412,64 @@ h3 {
   color: var(--accent);
 }
 
-/* ---------- Compose formatting toolbar ---------- */
+/* ---------- Formatting bubble over selected text ---------- */
 
-.compose-toolbar {
-  background: transparent;
-  padding: 4px 10px;
+.format-bubble {
+  position: fixed;
+  z-index: 60;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-menu);
+  padding: 3px;
 }
 
-/* Inline drafts have no side padding: line the icons up with the field labels. */
-.draft-section .compose-toolbar {
-  padding: 4px 0;
-  margin-left: -6px;
+.format-bubble [role='toolbar'],
+.format-bubble-link {
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 
-.popout .compose-toolbar {
-  padding: 4px 18px;
+.format-bubble button {
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: none;
+  border-radius: var(--r-nav);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
 }
 
-.compose-toolbar .toolbar-sep {
+.format-bubble button:hover,
+.format-bubble button.active {
+  background: var(--row-hover);
+  color: var(--text);
+}
+
+.format-bubble .toolbar-sep {
   width: 1px;
   height: 16px;
-  margin: 0 6px;
+  margin: 0 4px;
   background: var(--border);
 }
 
-.compose-toolbar button.active {
-  background: var(--row-hover);
+.format-bubble-link {
+  padding: 0 6px;
+  color: var(--text-muted);
+}
+
+.format-bubble-link input {
+  width: 260px;
+  height: 28px;
+  border: none;
+  outline: none;
+  background: transparent;
   color: var(--text);
+  font-size: var(--fs-meta);
 }
 
 .rich-editor[data-empty='true']::before {

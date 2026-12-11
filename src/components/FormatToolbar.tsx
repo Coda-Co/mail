@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { Bold, IndentDecrease, IndentIncrease, Italic, Link, List, ListOrdered, Underline } from 'lucide-react';
 import { format, type RichEditorHandle } from './RichEditor';
-import { Popover } from './ui';
 import { FORMAT_KEYS, formatForKey, listForMarker, normaliseUrl, type FormatCommand } from '../lib/formatting';
 import { isMac, keyLabel } from '../lib/platform';
+import { useCommand } from '../lib/commands';
 
 interface Props {
   editor: RefObject<RichEditorHandle>;
@@ -44,22 +45,44 @@ function closestIn(node: Node | null, selector: string, root: HTMLElement): HTML
   return found && root.contains(found) ? found : null;
 }
 
+/** Where the selection is on screen; a bare caret on an empty line has no box of its own. */
+function selectionRect(range: Range): DOMRect | null {
+  const r = range.getBoundingClientRect();
+  if (r.width || r.height) return r;
+  const first = range.getClientRects()[0];
+  if (first) return first;
+  const n = range.startContainer;
+  const el = n.nodeType === Node.ELEMENT_NODE ? (n as HTMLElement) : n.parentElement;
+  return el?.getBoundingClientRect() ?? null;
+}
+
 /**
- * Bold, italic, underline, lists, indent and links for a RichEditor, from the toolbar or
- * the keyboard. In a list, Tab and Shift+Tab nest and un-nest the item, and typing "- "
+ * Bold, italic, underline, lists, indent and links for a RichEditor, from a toolbar that
+ * floats over selected text (as in Linear) or the keyboard. In a list, Tab and Shift+Tab nest and un-nest the item, and typing "- "
  * or "1. " at the start of a line begins a list.
  */
 export function FormatToolbar({ editor, onChange }: Props) {
   const [active, setActive] = useState<Active>({});
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkHref, setLinkHref] = useState('');
-  const linkButton = useRef<HTMLButtonElement>(null);
+  // The selection's box on screen; the bubble shows while there is one.
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const bubble = useRef<HTMLDivElement>(null);
   const savedRange = useRef<Range | null>(null);
+  // While the mouse is still selecting, the bubble waits for the button to come up.
+  const selecting = useRef(false);
+  const linkOpenRef = useRef(false);
+  linkOpenRef.current = linkOpen;
 
   const refresh = useCallback(() => {
+    if (linkOpenRef.current) return;
     const el = editor.current?.element();
     const sel = el && selectionIn(el);
-    if (!el || !sel) return setActive({});
+    if (!el || !sel) {
+      setAnchor(null);
+      return setActive({});
+    }
+    setAnchor(!sel.isCollapsed && !selecting.current ? selectionRect(sel.getRangeAt(0)) : null);
     const state = (c: string) => {
       try {
         return document.queryCommandState(c);
@@ -89,7 +112,10 @@ export function FormatToolbar({ editor, onChange }: Props) {
     const el = editor.current?.element();
     if (!el) return;
     const sel = selectionIn(el);
-    savedRange.current = sel ? sel.getRangeAt(0).cloneRange() : null;
+    if (!sel) el.focus();
+    const range = selectionIn(el)?.getRangeAt(0);
+    savedRange.current = range ? range.cloneRange() : null;
+    setAnchor(range ? selectionRect(range) : el.getBoundingClientRect());
     setLinkHref(closestIn(sel?.anchorNode ?? null, 'a[href]', el)?.getAttribute('href') ?? '');
     setLinkOpen(true);
   }, [editor]);
@@ -113,16 +139,27 @@ export function FormatToolbar({ editor, onChange }: Props) {
     [editor, openLink, changed],
   );
 
-  const applyLink = (input: string) => {
+  /** Back to the message, with the selection the link field was opened on. */
+  const closeLink = () => {
+    linkOpenRef.current = false;
     setLinkOpen(false);
     const el = editor.current?.element();
-    if (!el) return;
+    if (!el) return null;
     el.focus();
     const sel = window.getSelection();
     if (savedRange.current && sel) {
       sel.removeAllRanges();
       sel.addRange(savedRange.current);
     }
+    return el;
+  };
+
+  useCommand('escape', () => void closeLink(), linkOpen);
+
+  const applyLink = (input: string) => {
+    const el = closeLink();
+    if (!el) return;
+    const sel = window.getSelection();
     const url = normaliseUrl(input);
     const existing = closestIn(sel?.anchorNode ?? null, 'a[href]', el);
     if (existing && sel?.isCollapsed) {
@@ -182,49 +219,87 @@ export function FormatToolbar({ editor, onChange }: Props) {
       }
     };
     const onSelection = () => refresh();
+    const onDown = () => {
+      selecting.current = true;
+      setAnchor(null);
+    };
+    const onUp = () => {
+      if (!selecting.current) return;
+      selecting.current = false;
+      // After the click's own selection change has landed.
+      setTimeout(refresh, 0);
+    };
     el.addEventListener('keydown', onKey);
+    el.addEventListener('mousedown', onDown);
+    window.addEventListener('mouseup', onUp);
     document.addEventListener('selectionchange', onSelection);
+    // The bubble stays with the text as the draft scrolls, and goes when the window resizes.
+    window.addEventListener('scroll', onSelection, true);
+    window.addEventListener('resize', onSelection);
     return () => {
       el.removeEventListener('keydown', onKey);
+      el.removeEventListener('mousedown', onDown);
+      window.removeEventListener('mouseup', onUp);
       document.removeEventListener('selectionchange', onSelection);
+      window.removeEventListener('scroll', onSelection, true);
+      window.removeEventListener('resize', onSelection);
     };
   }, [editor, run, refresh]);
 
-  return (
-    <>
-      {/* Mouse down would take focus, and the selection, from the message. */}
-      <div className="editor-toolbar compose-toolbar" role="toolbar" aria-label="Formatting" onMouseDown={(e) => e.preventDefault()}>
-        {BUTTONS.map(({ cmd, label, icon: Icon, gapBefore }) => (
-          <span key={cmd} style={{ display: 'contents' }}>
-            {gapBefore && <span className="toolbar-sep" />}
-            <button
-              ref={cmd === 'link' ? linkButton : undefined}
-              type="button"
-              tabIndex={-1}
-              aria-label={label}
-              title={`${label} (${keyLabel(FORMAT_KEYS[cmd])})`}
-              aria-pressed={cmd in active ? !!active[cmd] : undefined}
-              className={active[cmd] ? 'active' : undefined}
-              onClick={() => run(cmd)}
-            >
-              <Icon size={15} />
-            </button>
-          </span>
-        ))}
-      </div>
-      {linkOpen && linkButton.current && (
-        <Popover anchor={linkButton.current} onClose={() => setLinkOpen(false)} width={300}>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              applyLink(new FormData(e.currentTarget).get('url')?.toString() ?? '');
-            }}
-          >
-            <input name="url" className="menu-input" autoFocus placeholder="Paste or type a link" aria-label="Link address" defaultValue={linkHref} />
-            {linkHref && <div className="hint">Clear it and press Enter to remove the link.</div>}
-          </form>
-        </Popover>
+  // Above the selection, centred on it; below when there's no room above.
+  useLayoutEffect(() => {
+    const node = bubble.current;
+    if (!node || !anchor) return;
+    const { width, height } = node.getBoundingClientRect();
+    const left = Math.min(Math.max(8, anchor.left + anchor.width / 2 - width / 2), window.innerWidth - width - 8);
+    let top = anchor.top - height - 8;
+    if (top < 8) top = anchor.bottom + 8;
+    node.style.left = `${left}px`;
+    node.style.top = `${top}px`;
+  }, [anchor, linkOpen]);
+
+  if (!anchor) return null;
+  return createPortal(
+    <div ref={bubble} className="format-bubble" style={{ left: -9999, top: -9999 }}>
+      {linkOpen ? (
+        <form
+          className="format-bubble-link"
+          onSubmit={(e) => {
+            e.preventDefault();
+            applyLink(new FormData(e.currentTarget).get('url')?.toString() ?? '');
+          }}
+        >
+          <Link size={14} />
+          <input name="url" autoFocus placeholder="Paste or type a link, then Enter" aria-label="Link address" defaultValue={linkHref} onBlur={() => {
+              // Clicked away: leave the link as it was, and focus where it went.
+              if (!linkOpenRef.current) return;
+              linkOpenRef.current = false;
+              setLinkOpen(false);
+              setAnchor(null);
+            }} />
+        </form>
+      ) : (
+        // Mouse down would take focus, and the selection, from the message.
+        <div role="toolbar" aria-label="Formatting" onMouseDown={(e) => e.preventDefault()}>
+          {BUTTONS.map(({ cmd, label, icon: Icon, gapBefore }) => (
+            <span key={cmd} style={{ display: 'contents' }}>
+              {gapBefore && <span className="toolbar-sep" />}
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label={label}
+                title={`${label} (${keyLabel(FORMAT_KEYS[cmd])})`}
+                aria-pressed={cmd in active ? !!active[cmd] : undefined}
+                className={active[cmd] ? 'active' : undefined}
+                onClick={() => run(cmd)}
+              >
+                <Icon size={15} />
+              </button>
+            </span>
+          ))}
+        </div>
       )}
-    </>
+    </div>,
+    document.body,
   );
 }
