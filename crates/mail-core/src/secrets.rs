@@ -35,14 +35,34 @@ pub trait RawSecrets: Send + Sync {
     fn get(&self, key: &str) -> Result<Option<Vec<u8>>>;
     fn set(&self, key: &str, value: &[u8]) -> Result<()>;
     fn delete(&self, key: &str) -> Result<()>;
+    /// Largest value one entry holds; longer tokens are split.
+    fn max_entry(&self) -> usize {
+        CHUNK
+    }
+}
+
+impl<R: RawSecrets + ?Sized> RawSecrets for &R {
+    fn get(&self, key: &str) -> Result<Option<Vec<u8>>> {
+        (**self).get(key)
+    }
+    fn set(&self, key: &str, value: &[u8]) -> Result<()> {
+        (**self).set(key, value)
+    }
+    fn delete(&self, key: &str) -> Result<()> {
+        (**self).delete(key)
+    }
+    fn max_entry(&self) -> usize {
+        (**self).max_entry()
+    }
 }
 
 /// Bytes per entry. Windows Credential Manager allows 2560 bytes per credential;
 /// Microsoft refresh tokens are often longer, so tokens are split across entries.
 pub const CHUNK: usize = 2000;
 
-/// A token store that splits each token across `<id>.0`, `<id>.1`, … with a
-/// `chunks:N` header under `<id>`. A plain value under `<id>` is read as a whole token.
+/// A token store that keeps a token that fits in one entry as a plain value under `<id>`,
+/// and splits a longer one across `<id>.0`, `<id>.1`, … with a `chunks:N` header under
+/// `<id>`. Both forms are read, so tokens saved either way keep working.
 pub struct Chunked<R>(pub R);
 
 fn header_count(head: &[u8]) -> Option<usize> {
@@ -71,7 +91,13 @@ impl<R: RawSecrets> TokenStore for Chunked<R> {
 
     fn set(&self, id: &str, token: &str) -> Result<()> {
         self.delete(id)?;
-        let parts: Vec<&[u8]> = token.as_bytes().chunks(CHUNK).collect();
+        let max = self.0.max_entry();
+        // One entry where it fits: on macOS each entry is a separate Keychain item, and
+        // each can ask the user for access.
+        if token.len() <= max {
+            return self.0.set(id, token.as_bytes());
+        }
+        let parts: Vec<&[u8]> = token.as_bytes().chunks(max).collect();
         for (i, part) in parts.iter().enumerate() {
             self.0.set(&format!("{id}.{i}"), part)?;
         }
@@ -125,6 +151,12 @@ impl RawSecrets for OsKeyring {
             Err(e) => Err(Error::Other(format!("credential store: {e}"))),
         }
     }
+    /// The Keychain has no practical size limit, so each account's token is one item and
+    /// macOS asks for access (if at all) once per account rather than once per part.
+    #[cfg(target_os = "macos")]
+    fn max_entry(&self) -> usize {
+        usize::MAX
+    }
 }
 
 #[cfg(test)]
@@ -162,10 +194,45 @@ mod tests {
         // Replacing with a shorter token leaves no stale parts.
         store.set("acc1", "short").unwrap();
         assert_eq!(store.get("acc1").unwrap().as_deref(), Some("short"));
-        assert_eq!(store.0 .0.lock().unwrap().len(), 2);
+        assert_eq!(store.0 .0.lock().unwrap().len(), 1, "a token that fits is one plain entry");
         store.delete("acc1").unwrap();
         assert!(store.0 .0.lock().unwrap().is_empty());
         assert_eq!(store.get("acc1").unwrap(), None);
+    }
+
+    /// Behaves like the macOS Keychain: no practical size limit.
+    #[derive(Default)]
+    struct Unlimited(Limited);
+    impl RawSecrets for Unlimited {
+        fn get(&self, k: &str) -> Result<Option<Vec<u8>>> {
+            Ok(self.0 .0.lock().unwrap().get(k).cloned())
+        }
+        fn set(&self, k: &str, v: &[u8]) -> Result<()> {
+            self.0 .0.lock().unwrap().insert(k.into(), v.to_vec());
+            Ok(())
+        }
+        fn delete(&self, k: &str) -> Result<()> {
+            self.0.delete(k)
+        }
+        fn max_entry(&self) -> usize {
+            usize::MAX
+        }
+    }
+
+    #[test]
+    fn unlimited_store_keeps_one_entry_and_replaces_split_tokens() {
+        let store = Chunked(Unlimited::default());
+        // A token split by an earlier version still reads...
+        Chunked(&store.0 .0).set("acc", &"y".repeat(4500)).unwrap();
+        assert_eq!(store.0 .0 .0.lock().unwrap().len(), 4);
+        assert_eq!(store.get("acc").unwrap(), Some("y".repeat(4500)));
+        // ...and the next save replaces its parts with one entry.
+        let token = "z".repeat(9000);
+        store.set("acc", &token).unwrap();
+        assert_eq!(store.0 .0 .0.lock().unwrap().len(), 1);
+        assert_eq!(store.get("acc").unwrap().as_deref(), Some(token.as_str()));
+        store.delete("acc").unwrap();
+        assert!(store.0 .0 .0.lock().unwrap().is_empty());
     }
 
     #[test]
