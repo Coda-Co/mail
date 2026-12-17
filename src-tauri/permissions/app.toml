@@ -35,6 +35,7 @@ permissions = [
   "allow-add-attachment-data",
   "allow-paste-attachments",
   "allow-remove-attachment",
+  "allow-discard-if-untouched",
   "allow-discard-draft",
   "allow-send-draft",
   "allow-cancel-send",
