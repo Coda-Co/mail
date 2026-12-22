@@ -1355,6 +1355,7 @@ impl MailService {
             is_online_meeting: input.is_online_meeting,
             online_meeting_url: None,
             reminder_minutes: input.reminder_minutes.or(Some(15)),
+            show_as: input.show_as,
             is_cancelled: false,
             local_only: true,
         })
@@ -1391,6 +1392,7 @@ impl MailService {
         rec.local_only = raw.starts_with("local-ev");
         rec.my_response = old.my_response;
         rec.online_meeting_url = old.online_meeting_url.clone();
+        rec.show_as = rec.show_as.or(old.show_as);
         // Keep attendee responses we already know, and rooms stay rooms.
         for a in rec.attendees.iter_mut() {
             if let Some(o) = old.attendees.iter().find(|o| o.address.email.eq_ignore_ascii_case(&a.address.email)) {
@@ -1401,9 +1403,18 @@ impl MailService {
             }
         }
         let attendees_only = input.send_updates == SendUpdates::Changed && only_attendees_changed(&old, &rec);
+        // "Show as" is only about your own calendar, so on its own it goes alone, and it is
+        // kept out of an attendees-only update.
+        let show_as = rec.show_as.filter(|s| old.show_as != Some(*s));
+        let show_as_only = show_as.is_some() && old.reminder_minutes == rec.reminder_minutes && same_details(&old, &rec) && attendee_keys(&old.attendees) == attendee_keys(&rec.attendees);
         self.with_account(acc, |db| db.upsert_event(&rec))?;
         if !rec.local_only {
-            self.enqueue(acc, &Op::UpdateEvent { event_id: raw.to_string(), attendees_only })?;
+            if let Some(show_as) = show_as.filter(|_| show_as_only || attendees_only) {
+                self.enqueue(acc, &Op::SetEventShowAs { event_id: raw.to_string(), show_as })?;
+            }
+            if !show_as_only {
+                self.enqueue(acc, &Op::UpdateEvent { event_id: raw.to_string(), attendees_only })?;
+            }
         }
         self.changed(vec![acc.to_string()]);
         self.get_event(id)
@@ -1423,6 +1434,19 @@ impl MailService {
         self.with_account(acc, |db| db.set_event_response(raw, response.as_status()))?;
         let comment = if send_response { comment.filter(|c| !c.trim().is_empty()) } else { None };
         self.enqueue(acc, &Op::RespondEvent { event_id: raw.to_string(), response, send_response, comment })?;
+        self.changed(vec![acc.to_string()]);
+        self.get_event(id)
+    }
+
+    /// Set how an event shows in your calendar. Works on meetings you were invited to as well.
+    pub fn set_event_show_as(&self, id: &str, show_as: ShowAs) -> Result<CalendarEvent> {
+        let (acc, raw) = ids::split(id)?;
+        self.editable_event(id)?;
+        self.with_account(acc, |db| db.set_event_show_as(raw, show_as))?;
+        // An event still waiting to be created takes the setting with it.
+        if !raw.starts_with("local-ev") {
+            self.enqueue(acc, &Op::SetEventShowAs { event_id: raw.to_string(), show_as })?;
+        }
         self.changed(vec![acc.to_string()]);
         self.get_event(id)
     }
@@ -1562,17 +1586,23 @@ fn event_attendees(input: &EventInput) -> Vec<Attendee> {
 
 /// Whether an edit changed the attendee list (who, or required/optional) and nothing attendees see.
 fn only_attendees_changed(old: &CalendarEvent, new: &EventRecord) -> bool {
-    let key = |list: &[Attendee]| {
-        let mut v: Vec<(String, AttendeeType)> = list.iter().filter(|a| a.response != ResponseStatus::Organizer).map(|a| (a.address.email.to_ascii_lowercase(), a.kind)).collect();
-        v.sort_by(|a, b| a.0.cmp(&b.0));
-        v
-    };
+    attendee_keys(&old.attendees) != attendee_keys(&new.attendees) && same_details(old, new)
+}
+
+/// Who is invited and how, in a comparable order.
+fn attendee_keys(list: &[Attendee]) -> Vec<(String, AttendeeType)> {
+    let mut v: Vec<(String, AttendeeType)> = list.iter().filter(|a| a.response != ResponseStatus::Organizer).map(|a| (a.address.email.to_ascii_lowercase(), a.kind)).collect();
+    v.sort_by(|a, b| a.0.cmp(&b.0));
+    v
+}
+
+/// Whether everything attendees see, other than the attendee list, is the same.
+fn same_details(old: &CalendarEvent, new: &EventRecord) -> bool {
     let same_time = |a: &str, b: &str| match (chrono::DateTime::parse_from_rfc3339(a), chrono::DateTime::parse_from_rfc3339(b)) {
         (Ok(a), Ok(b)) => a == b,
         _ => a == b,
     };
-    key(&old.attendees) != key(&new.attendees)
-        && old.subject == new.subject
+    old.subject == new.subject
         && same_time(&old.start, &new.start)
         && same_time(&old.end, &new.end)
         && old.is_all_day == new.is_all_day

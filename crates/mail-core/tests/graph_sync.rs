@@ -690,6 +690,7 @@ async fn updates_can_go_only_to_people_added_or_removed() {
             is_online_meeting: true,
             online_meeting_url: None,
             reminder_minutes: Some(15),
+            show_as: None,
             is_cancelled: false,
             local_only: false,
         })
@@ -723,10 +724,60 @@ async fn updates_can_go_only_to_people_added_or_removed() {
             optional_attendees: vec![Address::new("Elena", "elena@example.com")],
             is_online_meeting: true,
             reminder_minutes: Some(15),
+            show_as: None,
             send_updates: SendUpdates::Changed,
         },
     )
     .unwrap();
     let mut report = Default::default();
     Syncer::new(&svc, &g, acc.clone()).replay_ops(&mut report).await.unwrap();
+}
+
+#[tokio::test]
+async fn show_as_is_sent_on_its_own_and_with_new_events() {
+    let (server, svc, acc, _) = setup().await;
+    let g = client(&server, Duration::from_secs(5));
+    Syncer::new(&svc, &g, acc.clone()).run().await.unwrap();
+    let ev = svc.create_event(&EventInput {
+        account_id: acc.id.clone(),
+        calendar_id: None,
+        subject: "Leave".into(),
+        start: "2027-01-05T10:00:00Z".into(),
+        end: "2027-01-05T11:00:00Z".into(),
+        is_all_day: false,
+        location: String::new(),
+        body_html: String::new(),
+        attendees: vec![],
+        optional_attendees: vec![],
+        is_online_meeting: false,
+        reminder_minutes: None,
+        show_as: None,
+        send_updates: SendUpdates::All,
+    });
+    // Set before the event has reached the server: it's created with it.
+    svc.set_event_show_as(&ev.unwrap().id, ShowAs::Oof).unwrap();
+    Mock::given(method("POST"))
+        .and(body_partial_json(json!({"subject": "Leave", "showAs": "oof"})))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({
+            "id": "LEAVE", "subject": "Leave", "showAs": "oof", "isOrganizer": true,
+            "start": {"dateTime": "2027-01-05T10:00:00", "timeZone": "UTC"}, "end": {"dateTime": "2027-01-05T11:00:00", "timeZone": "UTC"}
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let mut report = Default::default();
+    Syncer::new(&svc, &g, acc.clone()).replay_ops(&mut report).await.unwrap();
+    let id = format!("{}:LEAVE", acc.id);
+    assert_eq!(svc.get_event(&id).unwrap().show_as, Some(ShowAs::Oof));
+
+    Mock::given(method("PATCH"))
+        .and(path("/me/events/LEAVE"))
+        .and(body_json(json!({"showAs": "workingElsewhere"})))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+        .expect(1)
+        .mount(&server)
+        .await;
+    svc.set_event_show_as(&id, ShowAs::WorkingElsewhere).unwrap();
+    Syncer::new(&svc, &g, acc.clone()).replay_ops(&mut report).await.unwrap();
+    assert_eq!(svc.get_event(&id).unwrap().show_as, Some(ShowAs::WorkingElsewhere));
 }

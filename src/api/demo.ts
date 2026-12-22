@@ -385,6 +385,7 @@ function eventFromInput(input: EventInput, existing?: CalendarEvent): CalendarEv
     isOnlineMeeting: input.isOnlineMeeting,
     onlineMeetingUrl: input.isOnlineMeeting ? (existing?.onlineMeetingUrl ?? 'https://teams.example/meet/new') : undefined,
     reminderMinutes: input.reminderMinutes,
+    showAs: input.showAs ?? existing?.showAs ?? 'busy',
     isCancelled: false,
     color: acc.color,
     readOnly: false,
@@ -937,10 +938,19 @@ export const demoApi: MailApi = {
   async respondEvent(eventId, response) {
     const e = editableEvent(eventId);
     e.myResponse = response;
+    if (response === 'tentative') e.showAs = 'tentative';
+    else if (response === 'accepted' && e.showAs === 'tentative') e.showAs = 'busy';
     const me = myAddress(e.accountId);
     const att = e.attendees.find((a) => a.address.email === me.email);
     if (att) att.response = response;
     save();
+    return clone(e);
+  },
+  async setEventShowAs(eventId, showAs) {
+    const e = editableEvent(eventId);
+    e.showAs = showAs;
+    save();
+    emit(EVENTS.mailChanged, { accountIds: [e.accountId] });
     return clone(e);
   },
   async deleteEvent(eventId) {

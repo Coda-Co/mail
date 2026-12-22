@@ -135,6 +135,8 @@ ALTER TABLE messages_fts_new RENAME TO messages_fts;
     // Meeting messages: Graph's type for the message (NULL = not known yet, '' = plain mail),
     // and the event details read for it when it was opened.
     "ALTER TABLE messages ADD COLUMN meeting_type TEXT; ALTER TABLE messages ADD COLUMN meeting_json TEXT",
+    // Outlook's "Show as" (free, busy, oof...). NULL = not read from the server yet.
+    "ALTER TABLE events ADD COLUMN show_as TEXT",
 ];
 
 /// A message as stored, with raw IDs. Built by sync from Graph, or by tests and the demo seed.
@@ -189,6 +191,8 @@ pub struct EventRecord {
     pub is_online_meeting: bool,
     pub online_meeting_url: Option<String>,
     pub reminder_minutes: Option<i64>,
+    /// None = not known yet; never sent to the server as a value.
+    pub show_as: Option<ShowAs>,
     pub is_cancelled: bool,
     pub local_only: bool,
 }
@@ -226,7 +230,7 @@ pub struct AccountDb {
 /// The one list of event columns, shared by `EVENT_COLS` and `EVENT_VIEW_COLS` so they can't drift.
 macro_rules! event_cols {
     () => {
-        "id, calendar_id, subject, start_at, end_at, is_all_day, location, body_html, organizer_json, attendees_json, my_response, is_online_meeting, online_meeting_url, reminder_minutes, is_cancelled"
+        "id, calendar_id, subject, start_at, end_at, is_all_day, location, body_html, organizer_json, attendees_json, my_response, is_online_meeting, online_meeting_url, reminder_minutes, is_cancelled, show_as"
     };
 }
 
@@ -1132,8 +1136,8 @@ impl AccountDb {
     pub fn upsert_event(&self, e: &EventRecord) -> Result<()> {
         self.conn.execute(
             "INSERT OR REPLACE INTO events (id, calendar_id, subject, start_at, end_at, is_all_day, location, body_html, organizer_json, attendees_json,
-                                            my_response, is_online_meeting, online_meeting_url, reminder_minutes, is_cancelled, local_only)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+                                            my_response, is_online_meeting, online_meeting_url, reminder_minutes, is_cancelled, local_only, show_as)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
             params![
                 e.id,
                 e.calendar_id,
@@ -1150,7 +1154,8 @@ impl AccountDb {
                 e.online_meeting_url,
                 e.reminder_minutes,
                 e.is_cancelled,
-                e.local_only
+                e.local_only,
+                e.show_as.map(ShowAs::as_str)
             ],
         )?;
         Ok(())
@@ -1178,7 +1183,8 @@ impl AccountDb {
                     online_meeting_url: r.get(12)?,
                     reminder_minutes: r.get(13)?,
                     is_cancelled: r.get(14)?,
-                    local_only: r.get(15)?,
+                    show_as: r.get::<_, Option<String>>(15)?.as_deref().and_then(ShowAs::parse),
+                    local_only: r.get(16)?,
                 })
             })
             .optional()?)
@@ -1226,15 +1232,16 @@ impl AccountDb {
             online_meeting_url: r.get(12)?,
             reminder_minutes: r.get(13)?,
             is_cancelled: r.get(14)?,
+            show_as: r.get::<_, Option<String>>(15)?.as_deref().and_then(ShowAs::parse),
             color: color.to_string(),
-            read_only: !r.get::<_, bool>(15)?,
+            read_only: !r.get::<_, bool>(16)?,
         })
     }
 
-    /// Stored event columns, in the order `get_event_record` and `row_event` read them (indices 0..=14).
+    /// Stored event columns, in the order `get_event_record` and `row_event` read them (indices 0..=15).
     const EVENT_COLS: &'static str = event_cols!();
 
-    /// EVENT_COLS plus whether the event's calendar can be edited (index 15). Every query mapped
+    /// EVENT_COLS plus whether the event's calendar can be edited (index 16). Every query mapped
     /// with `row_event` must select exactly these.
     const EVENT_VIEW_COLS: &'static str =
         concat!(event_cols!(), ", COALESCE((SELECT c.can_edit FROM calendars c WHERE c.id = events.calendar_id), 1)");
@@ -1291,7 +1298,18 @@ impl AccountDb {
 
     pub fn set_event_response(&self, raw_id: &str, response: ResponseStatus) -> Result<()> {
         let v = serde_json::to_value(response)?.as_str().unwrap_or("none").to_string();
-        self.conn.execute("UPDATE events SET my_response = ?2 WHERE id = ?1", params![raw_id, v])?;
+        // Exchange moves "Show as" with the answer; do the same until the next sync says.
+        let show_as = match response {
+            ResponseStatus::Accepted => "CASE show_as WHEN 'tentative' THEN 'busy' ELSE show_as END",
+            ResponseStatus::Tentative => "'tentative'",
+            _ => "show_as",
+        };
+        self.conn.execute(&format!("UPDATE events SET my_response = ?2, show_as = {show_as} WHERE id = ?1"), params![raw_id, v])?;
+        Ok(())
+    }
+
+    pub fn set_event_show_as(&self, raw_id: &str, show_as: ShowAs) -> Result<()> {
+        self.conn.execute("UPDATE events SET show_as = ?2 WHERE id = ?1", params![raw_id, show_as.as_str()])?;
         Ok(())
     }
 
@@ -1387,6 +1405,26 @@ mod tests {
         let got = db.get_message("m1").unwrap().message.meeting.unwrap();
         assert_eq!(got.event_id.as_deref(), Some("acc1:ev1"), "public event ID");
         assert_eq!(got.start, info.start);
+    }
+
+    #[test]
+    fn show_as_is_kept_and_follows_the_answer() {
+        let db = db();
+        let ev = |show_as| EventRecord { id: "e".into(), calendar_id: "c".into(), subject: "Review".into(), show_as, ..Default::default() };
+        for s in [ShowAs::Free, ShowAs::Tentative, ShowAs::Busy, ShowAs::Oof, ShowAs::WorkingElsewhere] {
+            db.upsert_event(&ev(Some(s))).unwrap();
+            assert_eq!(db.get_event_record("e").unwrap().unwrap().show_as, Some(s));
+            assert_eq!(serde_json::to_value(s).unwrap(), s.as_str(), "stored as Graph names it");
+        }
+        let after = |start, r| {
+            db.upsert_event(&ev(start)).unwrap();
+            db.set_event_response("e", r).unwrap();
+            db.get_event_record("e").unwrap().unwrap().show_as
+        };
+        assert_eq!(after(Some(ShowAs::Tentative), ResponseStatus::Accepted), Some(ShowAs::Busy));
+        assert_eq!(after(Some(ShowAs::Oof), ResponseStatus::Accepted), Some(ShowAs::Oof), "a choice is kept");
+        assert_eq!(after(Some(ShowAs::Busy), ResponseStatus::Tentative), Some(ShowAs::Tentative));
+        assert_eq!(after(None, ResponseStatus::Accepted), None);
     }
 
     #[test]

@@ -3861,6 +3861,8 @@ h3 {
 .cal-event .web-tag,
 .all-day-event .web-tag,
 .month-event .web-tag {
+  flex-shrink: 0;
+  white-space: nowrap;
   margin-left: 2px;
   font-size: 10px;
   font-weight: 400;
@@ -4025,6 +4027,25 @@ h3 {
   gap: 10px;
   align-items: start;
   line-height: 20px;
+}
+
+.event-detail .show-as {
+  align-items: center;
+}
+
+.event-detail .fact.show-as svg {
+  margin-top: 0;
+}
+
+.event-detail .show-as label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.event-detail .show-as .select {
+  min-height: 28px;
+  padding: 3px 8px;
 }
 
 .event-detail .fact svg {

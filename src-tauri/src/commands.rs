@@ -514,6 +514,11 @@ pub async fn respond_event(
 }
 
 #[tauri::command]
+pub async fn set_event_show_as(s: State<'_, AppState>, event_id: String, show_as: ShowAs) -> R<CalendarEvent> {
+    s.svc.set_event_show_as(&event_id, show_as)
+}
+
+#[tauri::command]
 pub async fn delete_event(s: State<'_, AppState>, event_id: String) -> R<()> {
     s.svc.delete_event(&event_id)
 }

@@ -291,6 +291,7 @@ fn agenda_and_calendar() {
             optional_attendees: vec![],
             is_online_meeting: true,
             reminder_minutes: None,
+            show_as: None,
             send_updates: SendUpdates::All,
         })
         .unwrap();
@@ -312,6 +313,7 @@ fn agenda_and_calendar() {
         optional_attendees: vec![],
         is_online_meeting: false,
         reminder_minutes: None,
+        show_as: None,
         send_updates: SendUpdates::All,
     });
     assert!(bad.is_err());
@@ -336,6 +338,7 @@ fn unchanged(e: &CalendarEvent, send_updates: SendUpdates) -> EventInput {
         optional_attendees: input_for(e, AttendeeType::Optional),
         is_online_meeting: e.is_online_meeting,
         reminder_minutes: e.reminder_minutes,
+        show_as: e.show_as,
         send_updates,
     }
 }
@@ -387,6 +390,39 @@ fn optional_attendees_and_updates_only_to_people_added_or_removed() {
     input.optional_attendees.push(Address::new("Sarah", "SARAH@example.com"));
     let saved = svc.update_event(&id, &input).unwrap();
     assert_eq!(saved.attendees.iter().filter(|a| a.address.email.eq_ignore_ascii_case("sarah@example.com")).map(|a| a.kind).collect::<Vec<_>>(), vec![AttendeeType::Required]);
+}
+
+#[test]
+fn show_as_goes_alone_and_works_on_other_peoples_meetings() {
+    let (svc, ids) = setup();
+    let now = Local.with_ymd_and_hms(2026, 11, 23, 9, 50, 0).unwrap();
+    let queued = |acc: &str| svc.with_account(acc, |db| Ok(db.all_ops()?.into_iter().map(|o| o.payload).collect::<Vec<_>>())).unwrap();
+
+    // A meeting someone else organised.
+    let id = days_event(&svc, now, "Steering committee");
+    assert_eq!(svc.set_event_show_as(&id, ShowAs::Oof).unwrap().show_as, Some(ShowAs::Oof));
+    let raw = id.split_once(':').unwrap().1;
+    assert_eq!(queued(&ids.harbour).last().unwrap(), &serde_json::json!({"op": "setEventShowAs", "eventId": raw, "showAs": "oof"}));
+
+    // From the form, on its own: no full update, which attendees would be told about.
+    let id = days_event(&svc, now, "Client workshop prep");
+    let ev = svc.get_event(&id).unwrap();
+    let before = queued(&ids.coda).len();
+    let ev = svc.update_event(&id, &EventInput { show_as: Some(ShowAs::Free), ..unchanged(&ev, SendUpdates::All) }).unwrap();
+    let ops_after = queued(&ids.coda);
+    assert_eq!(ops_after[before..].iter().map(|o| o["op"].as_str().unwrap()).collect::<Vec<_>>(), vec!["setEventShowAs"]);
+
+    // With an attendees-only update: both go, the setting first.
+    let mut input = EventInput { show_as: Some(ShowAs::WorkingElsewhere), ..unchanged(&ev, SendUpdates::Changed) };
+    input.attendees.push(Address::new("Elena", "elena@example.com"));
+    svc.update_event(&id, &input).unwrap();
+    let last: Vec<_> = queued(&ids.coda)[before + 1..].iter().map(|o| o["op"].as_str().unwrap().to_string()).collect();
+    assert_eq!(last, vec!["setEventShowAs", "updateEvent"]);
+
+    // Left out of an edit: kept.
+    let ev = svc.get_event(&id).unwrap();
+    let saved = svc.update_event(&id, &EventInput { subject: "Prep".into(), show_as: None, ..unchanged(&ev, SendUpdates::All) }).unwrap();
+    assert_eq!(saved.show_as, Some(ShowAs::WorkingElsewhere));
 }
 
 fn days_event(svc: &MailService, now: chrono::DateTime<Local>, subject: &str) -> String {

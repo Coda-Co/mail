@@ -50,6 +50,7 @@ const COMMANDS: &[&str] = &[
     "create_event",
     "update_event",
     "respond_event",
+    "set_event_show_as",
     "delete_event",
     "list_signatures",
     "save_signature",

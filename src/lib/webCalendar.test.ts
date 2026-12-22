@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Account, CalendarEvent } from '../api/types';
+import { showAsTag, shownAs } from './showAs';
 import { eventActions, isPending, webCalendarErrorText, webCalendarNote, webCalendarStatus } from './webCalendar';
 
 const ref = new Date(2026, 10, 23, 12, 0);
@@ -81,5 +82,25 @@ describe('pending events', () => {
     expect(isPending(event({ myResponse: 'declined' }))).toBe(false);
     expect(isPending(event({ myResponse: 'organizer' }))).toBe(false);
     expect(isPending(event({ readOnly: true, myResponse: 'none' }))).toBe(false);
+  });
+  it('follows Show as once it is known', () => {
+    expect(isPending(event({ myResponse: 'organizer', showAs: 'tentative' }))).toBe(true);
+    expect(isPending(event({ myResponse: 'tentative', showAs: 'busy' }))).toBe(false);
+    expect(isPending(event({ myResponse: 'none', showAs: 'busy' }))).toBe(true);
+    expect(isPending(event({ myResponse: 'declined', showAs: 'tentative' }))).toBe(false);
+  });
+});
+
+describe('show as', () => {
+  it('falls back on the response until the server has said', () => {
+    expect(shownAs(event({ myResponse: 'none' }))).toBe('tentative');
+    expect(shownAs(event({ myResponse: 'organizer' }))).toBe('busy');
+    expect(shownAs(event({ myResponse: 'none', showAs: 'oof' }))).toBe('oof');
+  });
+  it('tags only what is out of the ordinary', () => {
+    expect(showAsTag(event({ showAs: 'oof' }))).toBe('Out of office');
+    expect(showAsTag(event({ showAs: 'oof' }), true)).toBe('Out');
+    expect(showAsTag(event({ showAs: 'busy' }))).toBeNull();
+    expect(showAsTag(event({ showAs: 'tentative' }))).toBeNull();
   });
 });

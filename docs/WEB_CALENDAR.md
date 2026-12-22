@@ -174,7 +174,6 @@ Interface: `demo.test.ts` covers the read-only flag; the event modal hides the a
 ## 7. Open questions
 
 - Window size: is 2 weeks back / 6 weeks forward right?
-- Should `showAs` = free events be shown, faded or hidden?
 - Is a body worth fetching later (meeting agenda, dial-in)? If so, it must go through the existing HTML sanitiser.
 
 ## 8. Findings from the real Outlook on the web session
@@ -203,7 +202,7 @@ The call only works with Outlook's own access token; with cookies alone it retur
 If MSAL changes its cache format, this fails with `no_token` and only the web calendar goes stale.
 
 Decisions taken where the spec left room:
-- `showAs` is accepted in the payload but not stored or shown yet (open question in §7).
+- `showAs` is stored and shown read-only: free events are faded, and free, out of office and working elsewhere carry a tag.
 - The core re-sends the account list after a good refresh if the last one it sent is over 30 minutes old, so "updated N min ago" and the one-hour stale note stay true without emitting on every refresh.
 - Opening Calendar calls a new main-window command, `refresh_web_calendars` (in `app-windows`, not in `web-account-reporting`).
 - A page load counts once the Outlook page itself finishes loading (`on_page_load`, Outlook hosts only), and the first request waits 15 seconds for the app to start.

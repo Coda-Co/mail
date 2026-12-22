@@ -595,6 +595,41 @@ impl ResponseStatus {
     }
 }
 
+/// How an event's time shows to other people: Outlook's "Show as".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ShowAs {
+    Free,
+    Tentative,
+    Busy,
+    Oof,
+    WorkingElsewhere,
+}
+
+impl ShowAs {
+    /// Graph's name for it, which is also how it is stored. None for "unknown" or anything new.
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "free" => ShowAs::Free,
+            "tentative" => ShowAs::Tentative,
+            "busy" => ShowAs::Busy,
+            "oof" => ShowAs::Oof,
+            "workingElsewhere" => ShowAs::WorkingElsewhere,
+            _ => return None,
+        })
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ShowAs::Free => "free",
+            ShowAs::Tentative => "tentative",
+            ShowAs::Busy => "busy",
+            ShowAs::Oof => "oof",
+            ShowAs::WorkingElsewhere => "workingElsewhere",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum AttendeeType {
@@ -632,6 +667,9 @@ pub struct CalendarEvent {
     pub online_meeting_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reminder_minutes: Option<i64>,
+    /// None until the server has said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_as: Option<ShowAs>,
     pub is_cancelled: bool,
     pub color: String,
     /// From a read-only calendar: no responses, edits or deletes here.
@@ -664,6 +702,9 @@ pub struct EventInput {
     pub is_online_meeting: bool,
     #[serde(default)]
     pub reminder_minutes: Option<i64>,
+    /// None keeps an existing event's setting, and leaves a new one to the server's default (busy).
+    #[serde(default)]
+    pub show_as: Option<ShowAs>,
     /// On an update, who is sent it. Ignored when creating an event.
     #[serde(default)]
     pub send_updates: SendUpdates,

@@ -16,7 +16,7 @@ pub const MESSAGE_SELECT: &str =
     "id,conversationId,internetMessageId,subject,bodyPreview,body,from,toRecipients,ccRecipients,bccRecipients,replyTo,receivedDateTime,isRead,flag,hasAttachments,isDraft,webLink,parentFolderId";
 /// An event as the reading pane needs it, for a meeting message's expanded event.
 pub const EVENT_SELECT: &str =
-    "id,subject,start,end,isAllDay,location,body,organizer,attendees,responseStatus,isOrganizer,isOnlineMeeting,onlineMeeting,isReminderOn,reminderMinutesBeforeStart,isCancelled";
+    "id,subject,start,end,isAllDay,location,body,organizer,attendees,responseStatus,isOrganizer,isOnlineMeeting,onlineMeeting,isReminderOn,reminderMinutesBeforeStart,showAs,isCancelled";
 pub const HEADER_SELECT: &str =
     "id,conversationId,internetMessageId,subject,bodyPreview,from,toRecipients,ccRecipients,bccRecipients,replyTo,receivedDateTime,isRead,flag,hasAttachments,isDraft,webLink,parentFolderId";
 
@@ -319,6 +319,7 @@ pub fn event_record_over(v: &Value, calendar_id: &str, base: Option<&EventRecord
         is_online_meeting: if has("isOnlineMeeting") { n.is_online_meeting } else { b.is_online_meeting },
         online_meeting_url: if has("onlineMeeting") { n.online_meeting_url } else { b.online_meeting_url.clone() },
         reminder_minutes: if has("isReminderOn") || has("reminderMinutesBeforeStart") { n.reminder_minutes } else { b.reminder_minutes },
+        show_as: if has("showAs") { n.show_as } else { b.show_as },
         is_cancelled: if has("isCancelled") { n.is_cancelled } else { b.is_cancelled },
         local_only: false,
     }
@@ -369,6 +370,7 @@ fn event_record_full(v: &Value, calendar_id: &str) -> EventRecord {
         is_online_meeting: v.get("isOnlineMeeting").and_then(|x| x.as_bool()).unwrap_or(false),
         online_meeting_url: if join.is_empty() { None } else { Some(join) },
         reminder_minutes: if reminder_on { v.get("reminderMinutesBeforeStart").and_then(|x| x.as_i64()) } else { None },
+        show_as: ShowAs::parse(&s(v, "/showAs")),
         is_cancelled: v.get("isCancelled").and_then(|x| x.as_bool()).unwrap_or(false),
         local_only: false,
     }
@@ -427,6 +429,9 @@ pub fn event_payload(e: &EventRecord) -> Value {
     }
     if let Some(m) = e.reminder_minutes {
         p["reminderMinutesBeforeStart"] = json!(m);
+    }
+    if let Some(a) = e.show_as {
+        p["showAs"] = json!(a);
     }
     p
 }
@@ -495,7 +500,7 @@ mod tests {
             "id": "occ1", "subject": "Pacifica daily sync", "type": "occurrence", "seriesMasterId": "m1",
             "start": {"dateTime": "2026-11-23T16:00:00.0000000", "timeZone": "UTC"},
             "end": {"dateTime": "2026-11-23T16:45:00.0000000", "timeZone": "UTC"},
-            "location": {"displayName": "Teams"}, "isReminderOn": true, "reminderMinutesBeforeStart": 10
+            "location": {"displayName": "Teams"}, "isReminderOn": true, "reminderMinutesBeforeStart": 10, "showAs": "oof"
         });
         let base = event_record(&full, "cal1");
         let bare = json!({
@@ -509,6 +514,7 @@ mod tests {
         assert_eq!(merged.subject, "Pacifica daily sync");
         assert_eq!(merged.location, "Teams");
         assert_eq!(merged.reminder_minutes, Some(10));
+        assert_eq!(merged.show_as, Some(ShowAs::Oof));
         assert_eq!(merged.start, "2026-11-23T16:30:00Z", "new times win");
     }
 

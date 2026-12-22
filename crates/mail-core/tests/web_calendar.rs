@@ -204,10 +204,12 @@ fn web_events_refuse_changes() {
         optional_attendees: vec![],
         is_online_meeting: false,
         reminder_minutes: None,
+        show_as: None,
         send_updates: SendUpdates::All,
     };
     assert!(read_only(svc.update_event(&id, &input).map(|_| ())));
     assert!(read_only(svc.delete_event(&id)));
+    assert!(read_only(svc.set_event_show_as(&id, ShowAs::Free).map(|_| ())));
     assert!(svc.create_event(&input).is_err(), "no new events on web accounts");
     // A Graph account can't target the web calendar either.
     let into_web = EventInput { account_id: ids.coda.clone(), calendar_id: Some(format!("{acc}:{}", webcal::CALENDAR_ID)), ..input };
