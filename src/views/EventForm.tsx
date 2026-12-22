@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { api } from '../api';
-import type { Address, CalendarEvent, EventInput } from '../api/types';
+import type { Address, CalendarEvent, EventInput, ShowAs } from '../api/types';
 import { useApp } from '../state/app';
 import { Modal } from '../components/ui';
 import { AddressField } from '../components/AddressField';
@@ -9,6 +9,7 @@ import { RichEditor } from '../components/RichEditor';
 import { DateButton, TimeField, dayTimes, type TimeOption } from '../components/DateTimePicker';
 import { addDays, sameDay, startOfDay } from '../lib/dates';
 import { now } from '../lib/clock';
+import { SHOW_AS, shownAs } from '../lib/showAs';
 import { durationLabel, snapDate, STEP_MIN } from '../lib/timeEntry';
 
 const MIN = 60000;
@@ -35,6 +36,7 @@ export interface EventFormState {
   showOptional: boolean;
   online: boolean;
   reminder: number;
+  showAs: ShowAs;
   body: string;
 }
 
@@ -116,6 +118,7 @@ export function EventForm({
   // New invitations are Teams meetings unless unticked; existing events keep their setting.
   const [online, setOnline] = useState(initial?.online ?? event?.isOnlineMeeting ?? true);
   const [reminder, setReminder] = useState(initial?.reminder ?? event?.reminderMinutes ?? 15);
+  const [showAs, setShowAs] = useState<ShowAs>(initial?.showAs ?? (event ? shownAs(event) : 'busy'));
   const [body, setBody] = useState(initial?.body ?? event?.bodyHtml ?? '');
   // When only the attendee list changed: tell just the people added or removed, as Outlook offers.
   const [sendUpdates, setSendUpdates] = useState<'changed' | 'all'>('changed');
@@ -203,6 +206,7 @@ export function EventForm({
     showOptional,
     online,
     reminder,
+    showAs,
     body,
   });
 
@@ -231,6 +235,8 @@ export function EventForm({
       optionalAttendees: optional,
       isOnlineMeeting: online,
       reminderMinutes: reminder,
+      // Not known yet and not touched: leave the server's setting alone.
+      showAs: event && !event.showAs && showAs === shownAs(event) ? undefined : showAs,
       sendUpdates: askWhoToTell ? sendUpdates : 'all',
     };
     setBusy(true);
@@ -324,6 +330,16 @@ export function EventForm({
               {[0, 5, 10, 15, 30, 60, 1440].map((m) => (
                 <option key={m} value={m}>
                   {m === 0 ? 'At start' : m === 1440 ? '1 day before' : `${m} min before`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="check">
+            Show as
+            <select className="select" value={showAs} onChange={(e) => setShowAs(e.target.value as ShowAs)}>
+              {Object.entries(SHOW_AS).map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
                 </option>
               ))}
             </select>

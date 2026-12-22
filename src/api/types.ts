@@ -214,6 +214,9 @@ export interface Attendee {
   response: ResponseStatus;
 }
 
+/** How an event’s time shows to other people: Outlook’s “Show as”. */
+export type ShowAs = 'free' | 'tentative' | 'busy' | 'oof' | 'workingElsewhere';
+
 export interface CalendarEvent {
   id: string;
   accountId: string;
@@ -230,6 +233,8 @@ export interface CalendarEvent {
   isOnlineMeeting: boolean;
   onlineMeetingUrl?: string;
   reminderMinutes?: number;
+  /** Missing until the server has said (see shownAs). */
+  showAs?: ShowAs;
   isCancelled: boolean;
   color: string;
   /** From a read-only calendar: no responses, edits or deletes here. */
@@ -265,6 +270,8 @@ export interface EventInput {
   optionalAttendees?: Address[];
   isOnlineMeeting: boolean;
   reminderMinutes?: number;
+  /** Left out: an existing event keeps its setting; a new one is busy. */
+  showAs?: ShowAs;
   /**
    * On an update, who is sent it. "changed": only people added get an invitation and only
    * people removed a cancellation (Outlook's "Send updates only to added or deleted
@@ -451,6 +458,8 @@ export interface MailApi {
   updateEvent(eventId: string, input: EventInput): Promise<CalendarEvent>;
   /** sendResponse defaults to true; comment is a note to the organiser, ignored when nothing is sent. */
   respondEvent(eventId: string, response: 'accepted' | 'tentative' | 'declined', options?: { sendResponse?: boolean; comment?: string }): Promise<CalendarEvent>;
+  /** Set how an event shows in your calendar, including meetings someone else organised. */
+  setEventShowAs(eventId: string, showAs: ShowAs): Promise<CalendarEvent>;
   deleteEvent(eventId: string): Promise<void>;
 
   listSignatures(accountId?: string): Promise<Signature[]>;

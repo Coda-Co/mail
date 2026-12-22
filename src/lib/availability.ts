@@ -15,9 +15,9 @@ export interface SlotCheck {
   status: SlotStatus;
   /** Where the meeting would go: the earliest place it fits (over tentative events if it must). */
   fit?: { start: Date; end: Date };
-  /** Timed events overlapping the window, earliest first. */
+  /** Events that take the time, overlapping the window, earliest first. */
   overlaps: CalendarEvent[];
-  /** All-day events on the day (leave, travel, holidays): shown, never counted as busy. */
+  /** All-day events on the day (travel, holidays): shown, not counted as busy unless out of office. */
   allDay: CalendarEvent[];
   /** The meeting would sit outside working hours. */
   outsideHours: boolean;
@@ -29,9 +29,13 @@ const STEP = 5;
 
 const ms = (iso: string) => new Date(iso).getTime();
 
-/** Events that take the time: not cancelled, not declined, not all day. */
+/**
+ * Events that take the time: not cancelled or declined, and not shown as free or working
+ * elsewhere. All-day events only when they're out of office.
+ */
 function counts(e: CalendarEvent): boolean {
-  return !e.isCancelled && e.myResponse !== 'declined' && !e.isAllDay;
+  if (e.isCancelled || e.myResponse === 'declined') return false;
+  return e.isAllDay ? e.showAs === 'oof' : e.showAs !== 'free' && e.showAs !== 'workingElsewhere';
 }
 
 function overlapsSpan(e: CalendarEvent, from: number, to: number): boolean {
@@ -70,7 +74,7 @@ export function checkSlot(slot: ProposedSlot, events: CalendarEvent[], workStart
   dayStart.setHours(0, 0, 0, 0);
   const dayEnd = new Date(dayStart);
   dayEnd.setDate(dayEnd.getDate() + 1);
-  const allDay = events.filter((e) => e.isAllDay && !e.isCancelled && e.myResponse !== 'declined' && overlapsSpan(e, dayStart.getTime(), dayEnd.getTime()));
+  const allDay = events.filter((e) => e.isAllDay && !counts(e) && !e.isCancelled && e.myResponse !== 'declined' && overlapsSpan(e, dayStart.getTime(), dayEnd.getTime()));
 
   const span = fit ?? { start: new Date(from), end: new Date(to) };
   const endMinute = minuteOfDay(span.end) || 24 * 60;

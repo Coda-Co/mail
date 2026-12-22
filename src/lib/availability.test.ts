@@ -69,6 +69,14 @@ describe('checkSlot', () => {
     expect(checkSlot(slot([11, 0], [12, 0]), events, ...WORK).status).toBe('free');
   });
 
+  it('goes by Show as: free and working elsewhere leave the time open, all-day out of office takes it', () => {
+    const during = (showAs: CalendarEvent['showAs']) => checkSlot(slot([11, 0], [12, 0]), [event([11, 0], [12, 0], { showAs })], ...WORK).status;
+    expect((['free', 'workingElsewhere', 'tentative', 'busy', 'oof'] as const).map(during)).toEqual(['free', 'free', 'tentative', 'busy', 'busy']);
+    const leave = event([0, 0], [0, 0], { isAllDay: true, subject: 'Leave', showAs: 'oof', end: new Date(2026, 11, 17).toISOString() });
+    const c = checkSlot(slot([11, 0], [12, 0]), [leave], ...WORK);
+    expect([c.status, c.overlaps.length, c.allDay.length]).toEqual(['busy', 1, 0]);
+  });
+
   it('finds where a short meeting fits in a longer window', () => {
     // Free 10:00–12:00 for a 30 minute call, with 10:00–10:45 taken.
     const c = checkSlot(slot([10, 0], [12, 0], 30, 'window'), [event([10, 0], [10, 45])], ...WORK);

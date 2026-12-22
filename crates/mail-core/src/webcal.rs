@@ -4,7 +4,7 @@
 
 use crate::db::account::EventRecord;
 use crate::error::{Error, Result};
-use crate::model::{Address, Attendee, AttendeeType, ResponseStatus};
+use crate::model::{Address, Attendee, AttendeeType, ResponseStatus, ShowAs};
 use crate::service::normalize_time;
 use chrono::{DateTime, Duration, Local, TimeZone, Utc};
 use serde::Deserialize;
@@ -100,6 +100,8 @@ struct PageEvent {
     is_online_meeting: bool,
     #[serde(default)]
     online_meeting_url: Option<String>,
+    #[serde(default)]
+    show_as: Option<String>,
     #[serde(default)]
     is_cancelled: bool,
 }
@@ -208,6 +210,7 @@ fn event(v: &serde_json::Value, range_start: &str, range_end: &str) -> Option<Ev
         is_online_meeting: e.is_online_meeting || online_meeting_url.is_some(),
         online_meeting_url,
         reminder_minutes: None,
+        show_as: e.show_as.as_deref().and_then(ShowAs::parse),
         is_cancelled: e.is_cancelled,
         local_only: false,
     })

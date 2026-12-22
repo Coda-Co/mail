@@ -191,6 +191,7 @@ pub fn run() {
             commands::create_event,
             commands::update_event,
             commands::respond_event,
+            commands::set_event_show_as,
             commands::delete_event,
             commands::list_signatures,
             commands::save_signature,

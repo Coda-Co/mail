@@ -1,7 +1,7 @@
 //! Pending operations: local changes waiting to be replayed against the server.
 //! All ids are raw ids within the account.
 
-use crate::model::EventResponse;
+use crate::model::{EventResponse, ShowAs};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -33,6 +33,8 @@ pub enum Op {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         comment: Option<String>,
     },
+    /// Carries the value: an update's reply can overwrite the stored event before this is sent.
+    SetEventShowAs { event_id: String, show_as: ShowAs },
     DeleteEvent { event_id: String },
 }
 
@@ -53,6 +55,7 @@ impl Op {
             Op::CreateEvent { .. } => "createEvent",
             Op::UpdateEvent { .. } => "updateEvent",
             Op::RespondEvent { .. } => "respondEvent",
+            Op::SetEventShowAs { .. } => "setEventShowAs",
             Op::DeleteEvent { .. } => "deleteEvent",
         }
     }

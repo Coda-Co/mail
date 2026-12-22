@@ -61,6 +61,7 @@ export const tauriApi: MailApi = {
   agenda: (days) => call('agenda', { days }),
   createEvent: (input) => call('create_event', { input }),
   updateEvent: (eventId, input) => call('update_event', { eventId, input }),
+  setEventShowAs: (eventId, showAs) => call('set_event_show_as', { eventId, showAs }),
   respondEvent: (eventId, response, options) => call('respond_event', { eventId, response, sendResponse: options?.sendResponse ?? true, comment: options?.comment || null }),
   deleteEvent: (eventId) => call('delete_event', { eventId }),
 

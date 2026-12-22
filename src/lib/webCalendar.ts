@@ -57,9 +57,12 @@ export function eventActions(e: CalendarEvent): { respond: boolean; edit: boolea
 }
 
 /**
- * Not firmly in your diary: you said Tentative, or it's an invitation you haven't answered.
- * Drawn dashed and washed out, like Outlook. Read-only (web) events never count as unanswered.
+ * Not firmly in your diary: it shows as tentative, or it's an invitation you haven't answered.
+ * Drawn dashed and washed out, like Outlook. "Show as" wins over a Tentative response, since it
+ * can be changed afterwards. Read-only (web) events never count as unanswered.
  */
 export function isPending(e: CalendarEvent): boolean {
-  return e.myResponse === 'tentative' || (e.myResponse === 'none' && eventActions(e).respond);
+  if (e.myResponse === 'declined') return false;
+  if (e.myResponse === 'none' && eventActions(e).respond) return true;
+  return e.showAs ? e.showAs === 'tentative' : e.myResponse === 'tentative';
 }

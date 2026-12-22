@@ -155,10 +155,19 @@ describe('web account calendar', () => {
     expect(events.filter((e) => e.accountId !== 'acc-aldgate').every((e) => !e.readOnly)).toBe(true);
   });
 
+  it('sets how someone else’s meeting shows, and an edit keeps it', async () => {
+    const find = async (s: string) => (await demoApi.listEvents('2026-11-23T00:00:00.000Z', '2026-12-07T00:00:00.000Z')).find((x) => x.subject === s)!;
+    await demoApi.setEventShowAs((await find('Steering committee')).id, 'oof');
+    expect((await find('Steering committee')).showAs).toBe('oof');
+    const own = await demoApi.setEventShowAs((await find('Focus time')).id, 'workingElsewhere');
+    expect((await demoApi.updateEvent(own.id, { ...own, attendees: [], showAs: undefined })).showAs).toBe('workingElsewhere');
+  });
+
   it('refuses changes to read-only events', async () => {
     const [e] = (await demoApi.listEvents('2026-11-23T00:00:00.000Z', '2026-12-07T00:00:00.000Z')).filter((x) => x.readOnly);
     await expect(demoApi.respondEvent(e.id, 'accepted')).rejects.toThrow(/read-only/);
     await expect(demoApi.deleteEvent(e.id)).rejects.toThrow(/read-only/);
+    await expect(demoApi.setEventShowAs(e.id, 'free')).rejects.toThrow(/read-only/);
     await expect(demoApi.updateEvent(e.id, { ...e, attendees: [] })).rejects.toThrow(/read-only/);
   });
 

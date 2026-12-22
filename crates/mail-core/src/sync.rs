@@ -18,7 +18,7 @@ use std::sync::Arc;
 pub const CAL_BACK_DAYS: i64 = 92;
 pub const CAL_FORWARD_DAYS: i64 = 366;
 /// Bumped to force one full calendar re-read after a change in how delta items are stored.
-const CAL_DELTA_VERSION: &str = "2";
+const CAL_DELTA_VERSION: &str = "3";
 /// Same for messages: bumped to re-read every folder's window once.
 const MAIL_DELTA_VERSION: &str = "2";
 /// Graph accepts simple attachments up to 3 MB; larger ones use an upload session.
@@ -649,8 +649,8 @@ impl<'a> Syncer<'a> {
     /// calendarView/delta for the default calendar; restarted when the window moves on a day.
     async fn sync_default_calendar(&self, cal: &str, start: &str, end: &str, report: &mut SyncReport) -> Result<()> {
         let window = format!("{start}|{end}");
-        // Rows written before partial delta items were merged may have lost their titles:
-        // drop the saved delta link once so the next round re-reads the whole window.
+        // Rows written before partial delta items were merged may have lost their titles, and
+        // rows from before "Show as" was stored don't have it: drop the saved delta link once so the next round re-reads the whole window.
         if self.db(|db| db.kv_get("calDeltaVersion"))?.as_deref() != Some(CAL_DELTA_VERSION) {
             self.db(|db| {
                 db.kv_set("calWindow", "")?;
@@ -721,7 +721,7 @@ impl<'a> Syncer<'a> {
             let fetched = self
                 .graph
                 .get(&format!(
-                    "/me/events/{}?$select=subject,isAllDay,location,body,organizer,attendees,responseStatus,isOrganizer,isOnlineMeeting,onlineMeeting,isReminderOn,reminderMinutesBeforeStart,isCancelled",
+                    "/me/events/{}?$select=subject,isAllDay,location,body,organizer,attendees,responseStatus,isOrganizer,isOnlineMeeting,onlineMeeting,isReminderOn,reminderMinutesBeforeStart,showAs,isCancelled",
                     quote(&master_id)
                 ))
                 .await;
@@ -872,6 +872,9 @@ impl<'a> Syncer<'a> {
                 }
                 ignore_404(self.graph.post(&format!("/me/events/{}/{}", quote(event_id), response.graph_action()), &body).await)?;
             }
+            Op::SetEventShowAs { event_id, show_as } => {
+                ignore_404(self.graph.patch(&format!("/me/events/{}", quote(event_id)), &json!({ "showAs": show_as })).await)?;
+            }
             Op::DeleteEvent { event_id } => {
                 ignore_404(self.graph.delete(&format!("/me/events/{}", quote(event_id))).await.map(|_| Value::Null))?;
             }
@@ -895,6 +898,7 @@ impl<'a> Syncer<'a> {
             is_online_meeting: e.is_online_meeting,
             online_meeting_url: e.online_meeting_url.clone(),
             reminder_minutes: e.reminder_minutes,
+            show_as: e.show_as,
             is_cancelled: e.is_cancelled,
             local_only: false,
         })

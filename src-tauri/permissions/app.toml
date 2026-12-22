@@ -52,6 +52,7 @@ permissions = [
   "allow-create-event",
   "allow-update-event",
   "allow-respond-event",
+  "allow-set-event-show-as",
   "allow-delete-event",
   "allow-list-signatures",
   "allow-save-signature",

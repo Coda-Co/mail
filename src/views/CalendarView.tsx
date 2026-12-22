@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, Clock, LoaderCircle, MapPin, Reply, ReplyAll, UserRound, Video } from 'lucide-react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Check, CircleDot, Clock, LoaderCircle, MapPin, Reply, ReplyAll, UserRound, Video } from 'lucide-react';
 import { api } from '../api';
-import type { Address, Attendee, CalendarEvent, EventField, EventInput, ResponseStatus } from '../api/types';
+import type { Address, Attendee, CalendarEvent, EventField, EventInput, ResponseStatus, ShowAs } from '../api/types';
 import { useApp } from '../state/app';
 import { addDays, dayShort, hhmm, longDate, monthName, rangeTitle, sameDay, shortDate, startOfDay, startOfWeek } from '../lib/dates';
 import { now } from '../lib/clock';
@@ -16,6 +16,7 @@ import { CalendarSidebar } from '../components/CalendarSidebar';
 import { Resizer } from '../components/Resizer';
 import { RsvpButtons, type Rsvp, type RsvpOptions } from '../components/RsvpButtons';
 import { eventActions, isPending, webEventSource } from '../lib/webCalendar';
+import { SHOW_AS, showAsTag, shownAs } from '../lib/showAs';
 import { durationLabel } from '../lib/timeEntry';
 import { isBlankHtml, stripMeetingBlock } from '../lib/meetingBody';
 import { canReplyToEvent, eventReply, replyAllDiffers, type EventReplyMode } from '../lib/eventReply';
@@ -105,6 +106,13 @@ function EventModal({ event, onClose, onChanged, onEdit, onDeleted }: { event: C
       onChanged(await api.respondEvent(event.id, r, o));
     } catch (e) {
       toast(`Couldn’t respond: ${e instanceof Error ? e.message : e}`);
+    }
+  };
+  const setShowAs = async (v: ShowAs) => {
+    try {
+      onChanged(await api.setEventShowAs(event.id, v));
+    } catch (e) {
+      toast(`Couldn’t change how it shows: ${e instanceof Error ? e.message : e}`);
     }
   };
   // Email the people on the invite. Web accounts send from Outlook on the web, so they don't get this.
@@ -197,6 +205,23 @@ function EventModal({ event, onClose, onChanged, onEdit, onDeleted }: { event: C
               <span>{event.location}</span>
             </div>
           )}
+          <div className="fact show-as">
+            <CircleDot size={16} aria-hidden />
+            {event.readOnly ? (
+              <span>Shows as {SHOW_AS[shownAs(event)].toLowerCase()}</span>
+            ) : (
+              <label>
+                Show as
+                <select className="select" value={shownAs(event)} onChange={(e) => void setShowAs(e.target.value as ShowAs)}>
+                  {Object.entries(SHOW_AS).map(([v, label]) => (
+                    <option key={v} value={v}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
           {organizer && !iOrganised && (
             <div className="fact">
               <UserRound size={16} aria-hidden />
@@ -290,6 +315,7 @@ function retimed(event: CalendarEvent, start: Date, end: Date): EventInput {
     optionalAttendees: event.attendees.filter((a) => a.response !== 'organizer' && a.type === 'optional').map((a) => a.address),
     isOnlineMeeting: event.isOnlineMeeting,
     reminderMinutes: event.reminderMinutes,
+    showAs: event.showAs,
   };
 }
 
@@ -598,9 +624,10 @@ export function CalendarView({ trailing }: { trailing?: React.ReactNode } = {}) 
   const title =
     mode === 'month' ? `${monthName(anchor.getMonth())} ${anchor.getFullYear() !== today.getFullYear() ? anchor.getFullYear() : ''}`.trim() : rangeTitle(days[0], days[days.length - 1]);
 
+  // Free events are washed out too, without the dashes.
   // Tentative and unanswered events: washed-out fill and a dashed edge in the calendar's colour; the left bar stays solid.
   const style = (e: CalendarEvent, isSelected: boolean) => ({
-    background: isSelected ? eventSelectedFill(e.color, dark) : isPending(e) ? eventPendingFill(e.color, dark) : eventFill(e.color, dark),
+    background: isSelected ? eventSelectedFill(e.color, dark) : isPending(e) || shownAs(e) === 'free' ? eventPendingFill(e.color, dark) : eventFill(e.color, dark),
     border: isPending(e) ? `1px dashed ${e.color}` : 'none',
     borderLeft: `4px solid ${e.color}`,
     outline: isSelected ? '2px solid var(--text)' : undefined,
@@ -688,13 +715,17 @@ export function CalendarView({ trailing }: { trailing?: React.ReactNode } = {}) 
     }
   };
   const dayEvents = (d: Date) => shownEvents.filter((e) => new Date(e.start) < addDays(d, 1) && new Date(e.end) > d);
-  const webTag = (e: CalendarEvent) =>
-    app.accountById(e.accountId)?.kind === 'web' ? (
-      <>
-        {' '}
-        <span className="web-tag">web</span>
-      </>
-    ) : null;
+  /** "web" and "Out of office" etc., after the title. */
+  const tags = (e: CalendarEvent, short = false) =>
+    [app.accountById(e.accountId)?.kind === 'web' ? 'web' : null, showAsTag(e, short)].map(
+      (t) =>
+        t && (
+          <Fragment key={t}>
+            {' '}
+            <span className="web-tag">{t}</span>
+          </Fragment>
+        ),
+    );
 
   const timeGrid = (
     <>
@@ -728,7 +759,7 @@ export function CalendarView({ trailing }: { trailing?: React.ReactNode } = {}) 
                 .map((e) => (
                   <button key={e.id} type="button" className="all-day-event" style={style(e, e.id === selectedId)} onClick={() => setSelectedId(e.id)}>
                     {eventTitle(e)}
-                    {webTag(e)}
+                    {tags(e)}
                   </button>
                 ))}
             </div>
@@ -810,7 +841,7 @@ export function CalendarView({ trailing }: { trailing?: React.ReactNode } = {}) 
                       {isMoving && <span className="cal-event-time">{`${hhmm(s)} – ${hhmm(en)}`}</span>}
                       <span className="title">
                         {eventTitle(e)}
-                        {webTag(e)}
+                        {tags(e)}
                         {/* No room for a second line: the location follows the title. */}
                         {short && eventLocation(e) && <span className="location-inline">, {/^microsoft teams meeting$/i.test(eventLocation(e).trim()) ? 'Teams' : eventLocation(e)}</span>}
                       </span>
@@ -856,11 +887,11 @@ export function CalendarView({ trailing }: { trailing?: React.ReactNode } = {}) 
                 {d.getDate()}
               </button>
               {list.slice(0, 3).map((e) => (
-                <button key={e.id} type="button" className={`month-event${isPending(e) ? ' pending' : ''}`} onClick={() => setSelectedId(e.id)} style={e.id === selectedId ? { background: eventFill(e.color, dark) } : undefined}>
+                <button key={e.id} type="button" className={`month-event${isPending(e) ? ' pending' : ''}`} title={`${eventTitle(e)} · ${SHOW_AS[shownAs(e)]}`} onClick={() => setSelectedId(e.id)} style={e.id === selectedId ? { background: eventFill(e.color, dark) } : undefined}>
                   <span className="acc-dot" style={isPending(e) ? { border: `1.5px dashed ${e.color}` } : { background: e.color }} />
                   {!e.isAllDay && <span className="t">{hhmm(new Date(e.start))}</span>}
                   <span className="s">{eventTitle(e)}</span>
-                  {webTag(e)}
+                  {tags(e, true)}
                 </button>
               ))}
               {list.length > 3 && <span className="month-more">{list.length - 3} more</span>}
